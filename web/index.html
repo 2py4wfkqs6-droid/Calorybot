@@ -3,31 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#180e20">
+  <meta name="theme-color" content="#161022">
   <title>После бала</title>
-  <link rel="preload" href="palace.webp" as="image">
-  <link rel="preload" href="mira.webp" as="image">
-  <link rel="stylesheet" href="game.css">
+  <link rel="preload" href="waltz.webp" as="image">
+  <link rel="preload" href="italic-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="game.css?v=2">
   <script defer src="https://telegram.org/js/telegram-web-app.js?65"></script>
-  <script defer src="game.js"></script>
+  <script defer src="game.js?v=2"></script>
 </head>
 <body>
-<main id="ball" data-page="loading">
-  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
-    <defs>
-      <symbol id="hanger" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 4.5 2.6C12.3 10.2 12 11 12 12L2.7 17.5A1.35 1.35 0 0 0 3.4 20h17.2a1.35 1.35 0 0 0 .7-2.5L12 12"/></symbol>
-      <symbol id="back" viewBox="0 0 24 24"><path d="M15.5 4 7 12l8.5 8"/></symbol>
-      <symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1.2Q17 3 22 5v15q-5-2-10 1-5-3-10-1ZM12 6.2V21"/></symbol>
-      <symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C11 9 10 11 1 12c9 1 10 3 11 12 1-9 2-11 11-12C14 11 13 9 12 0Z"/></symbol>
-      <symbol id="crown" viewBox="0 0 40 28"><path d="m3 8 5 13h24l5-13-10 7-7-12-7 12ZM9 25h22M20 11v5"/></symbol>
-    </defs>
-  </svg>
-  <div id="scenery"><canvas id="background" width="500" height="1024"></canvas></div>
-  <canvas id="hero" width="580" height="1024" aria-label="Мира"></canvas>
+<main id="ball" data-page="loading" data-edition="waltz">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#f9de96"/><stop offset=".18" stop-color="#fff5c9"/><stop offset=".41" stop-color="#d89a50"/><stop offset=".57" stop-color="#ffebae"/><stop offset=".8" stop-color="#b27239"/><stop offset="1" stop-color="#f9d487"/>
+    </linearGradient>
+    <linearGradient id="enamel" x2=".05" y2="1">
+      <stop stop-color="#b44667"/><stop offset=".09" stop-color="#a7365c"/><stop offset=".48" stop-color="#7c2346"/><stop offset=".53" stop-color="#6c1836"/><stop offset="1" stop-color="#4f0e2e"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#453764"/><stop offset=".14" stop-color="#3b2b57"/><stop offset=".85" stop-color="#211632"/><stop offset="1" stop-color="#352341"/>
+    </linearGradient>
+    <symbol id="hanger" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 4.5 2.6C12.3 10.2 12 11 12 12L2.7 17.5A1.35 1.35 0 0 0 3.4 20h17.2a1.35 1.35 0 0 0 .7-2.5L12 12M6 16q6 4 12 0"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h16l2-2 2 2-2 2-2-2"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1.2Q17 3 22 5v15q-5-2-10 1-5-3-10-1ZM12 6.2V21M5 8q2-.3 4 .8M5 11q2-.3 4 .8M15 8.8q2-1.1 4-.8M15 11.8q2-1.1 4-.8"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M1 12Q12-3 23 12 12 27 1 12ZM12 3V1M5 5 3 3M19 5l2-2"/><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C11 9 10 11 1 12c9 1 10 3 11 12 1-9 2-11 11-12C14 11 13 9 12 0Z"/></symbol>
+    <symbol id="advance" viewBox="0 0 32 22"><path d="M1 3Q10 4 16 11Q22 4 31 3L16 17Z" fill="url(#gold)" stroke="#ffe8a3" stroke-width=".6"/><path d="m16 0 3 4-3 4-3-4z" fill="#ffe4a8" stroke="none"/></symbol>
+    <g id="vine" fill="none" stroke="url(#gold)" stroke-linecap="round" stroke-width="1.25">
+      <path d="M3 18q24-2 67-1c23 1 35-11 29-14-6-3-10 7-1 11q7 3 13-1M59 16c17-2 23-10 16-11-6 0-5 8 4 9 12 2 25-8 31-4"/>
+      <path fill="url(#gold)" stroke="none" d="M53 16c17-2 8-11 17-11-2 5 0 10-17 11M89 14Q80 13 81 4q6 2 8 10M72 18c16 0 24 10 29 1-8 2-10-3-29-1M17 17l10-2 10 2-10 2z"/>
+      <circle cx="46" cy="12" r="1.2"/><circle cx="104" cy="5" r="1"/>
+    </g>
+    <symbol id="crest" viewBox="0 0 240 34">
+      <use href="#vine"/><use href="#vine" transform="translate(240 0) scale(-1 1)"/>
+      <path fill="url(#gold)" stroke="none" d="m120 0 3 11 7-4-4 7 11 3-11 2 4 7-7-4-3 12-3-12-7 4 4-7-11-2 11-3-4-7 7 4Z"/>
+      <path d="m120 7 5 10-5 10-5-10z" fill="#932045" stroke="#fff1b1" stroke-width="1"/><path d="m120 11 2.3 6-2.3 4-2.3-4z" fill="#ffd7a7" stroke="none"/>
+    </symbol>
+    <symbol id="edge" viewBox="0 0 68 52">
+      <g stroke="url(#gold)" stroke-width="1.65" fill="none">
+        <path d="M3 49C4 40 1 15 13 12c8-2 11 8 4 9-5 1-7-5-3-6M6 29C6 9 23 4 35 6s11 11 5 10-4-8 1-6M18 10Q18 2 25 3C37 4 41 6 65 3M3 48Q7 34 10 33C24 27 28 11 34 14"/>
+        <path d="M31 9c-9 0-4 14-14 17 10-1 7-6 16-9M9 8C8 2 3 3 1 0q1 7 8 8M28 13c6-1 5-6 13-6" fill="url(#gold)" stroke="none"/>
+        <path d="M3 10 6 14 3 18 0 14zM13 1l4 2-4 3-4-3z" fill="#b03454" stroke-width="1"/>
+      </g>
+    </symbol>
+    <symbol id="banner" viewBox="0 0 320 60" preserveAspectRatio="none">
+      <path d="M2 30Q17 24 21 9Q32 14 40 4H280Q288 14 299 9Q303 24 318 30Q303 36 299 51Q288 46 280 56H40Q32 46 21 51Q17 36 2 30Z" fill="var(--coat,url(#enamel))" stroke="url(#gold)" stroke-width="2.3"/>
+      <path d="M10 30Q21 23 24 14Q34 16 42 8H278Q286 16 296 14Q299 23 310 30Q299 37 296 46Q286 44 278 52H42Q34 44 24 46Q21 37 10 30Z" stroke="#ffdc99" opacity=".58" stroke-width=".85"/>
+      <g stroke="url(#gold)" stroke-width="1"><path d="m14 30q16-10 13-11c-8-4-4 8 9 10M14 30q16 10 13 11c-8 4-4-8 9-10M306 30q-16-10-13-11c8-4 4 8-9 10M306 30q-16 10-13 11c8 4 4-8-9-10"/><path d="m21 30 4-4 6 4-6 4zM299 30l-4-4-6 4 6 4z" fill="url(#gold)"/></g>
+    </symbol>
+  </defs>
+</svg>
+<div id="set">
+  <canvas id="background" width="500" height="1024"></canvas>
+  <canvas id="previous" width="500" height="1024"></canvas>
+  <div id="air"></div>
+  <canvas id="hero" width="512" height="1024" hidden></canvas>
   <div id="tint"></div>
-  <header id="top"></header>
-  <div id="bottom"><div class="ornament">✦</div><h1>После бала</h1><p class="loading">Открываем зал…</p></div>
-  <div id="toast" role="status"></div>
+</div>
+<header id="top"></header>
+<div id="ribbon" role="status"></div>
+<div id="side"></div>
+<div id="bottom"><svg class="crest"><use href="#crest"/></svg><h1>После бала</h1><p class="loading">Зажигаем свечи…</p></div>
+<div id="toast" role="status"></div>
 </main>
 </body>
 </html>

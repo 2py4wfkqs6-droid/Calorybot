@@ -54,7 +54,7 @@ if (!smoke.includes('endings') || !smoke.includes('prices')) throw new Error('Pr
 console.log('Serverless profile is ready.');
 for(let retry=0;retry<5;retry++){
   const result = await fetch(url,{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.text():'').catch(()=>'');
-  if (result.includes('id="ball"')) {
+  if (result.includes('data-edition="waltz"')) {
     console.log('Mini App available.');
     const menu = cloud('run','tasks/setup','{check:true}');
     console.log(menu);

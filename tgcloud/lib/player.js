@@ -4,8 +4,8 @@ import { nodes } from './story.js';
 
 export const prices = { hair1: 5, hair2: 5, dress1: 10, dress2: 10 };
 export const titles = {
-  hair1: 'Светлое каре', hair2: 'Рыжий пучок',
-  dress1: 'Жемчужное платье', dress2: 'Звёздный наряд'
+  hair1: 'Жемчужные локоны', hair2: 'Медный венок',
+  dress1: 'Цвет платья «Гранат»', dress2: 'Цвет платья «Изумруд»'
 };
 const finals = ['dance', 'encore', 'commission'];
 export const fail = (message, code) => { throw new EndpointError(message, { code }); };
