@@ -45,8 +45,10 @@ let wh = cloud('webhook');
 if (!wh.includes('in sync with your deployed handlers')) wh = cloud('webhook','sync');
 if (!wh.includes('in sync with your deployed handlers')) throw new Error('Check webhook sync');
 console.log('Webhook synced.');
-if (!cloud('run','tasks/setup').includes('< menu-ready')) throw new Error('Bot setup incomplete');
-console.log('Telegram confirmed menu button. ' + url);
+const setup = cloud('run','tasks/setup');
+console.log(setup);
+if (!setup.includes('< menu-ready')) throw new Error('Bot setup incomplete');
+console.log('Bot configured. ' + url);
 const smoke = cloud('run','endpoints/game','{action:"load"}','--ctx','{initData:{user:{id:1}}}');
 if (!smoke.includes('endings') || !smoke.includes('prices')) throw new Error('Profile endpoint not ready');
 console.log('Serverless profile is ready.');
@@ -54,8 +56,11 @@ for(let retry=0;retry<5;retry++){
   const result = await fetch(url,{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.text():'').catch(()=>'');
   if (result.includes('id="ball"')) {
     console.log('Mini App available.');
+    const menu = cloud('run','tasks/setup','{check:true}');
+    console.log(menu);
     if (!cloud('run','tasks/avatar').includes('< portrait-ready')) throw new Error('Portrait setup failed');
     console.log('Bot portrait ready.');
+    if(!menu.includes('< menu-confirmed')) throw new Error('Check menu normalization');
     process.exit(0);
   }
   await new Promise(resolve=>setTimeout(resolve,2000));
