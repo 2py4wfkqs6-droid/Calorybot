@@ -58,10 +58,18 @@ layout(location=1) out vec4 pick;
 uniform highp sampler2D paper;
 uniform bool animated, exterior;
 float inkline(float d,float w){float f=max(fwidth(d)*.62,.0004);return 1.-smoothstep(w-f,w+f,abs(d));}
+float smoothMax(float a,float b,float w){
+ float q=max(0.,w-abs(a-b));
+ return max(a,b)+q*q*(.25/w);
+}
 vec3 kit(vec3 neutral,float l,float ao,float edge,float noise){
  float x=abs(rest.x),y=rest.y,z=rest.z;
  float arm=tex.w;
- float lit=.64*l+.36*ao;
+ // Soft key, a faint fabric sheen and contact along the lower binding.
+ float face=abs(normalize(N).z);
+ float lit=clamp(.69*l+.31*ao-.084*(1.-face),0.,1.);
+ float sheen=.058*pow(max(0.,dot(normalize(N),normalize(vec3(-.31,.45,.84)))),12.)
+             +.020*pow(1.-face,3.);
  vec3 wine=mix(vec3(.216,.071,.104),vec3(.692,.309,.32),lit);
  vec3 slate=mix(vec3(.094,.082,.107),vec3(.375,.329,.367),lit);
  float back=1.-smoothstep(-.28,.02,z);
@@ -69,31 +77,38 @@ vec3 kit(vec3 neutral,float l,float ao,float edge,float noise){
  float knit=sin(850.*(y+.037*x))*sin(923.*(x+.16*z))*max(0.,1.-fwidth(y+x)*100.);
  float top=y-(.854+.036*x);
  float collar=y-mix(1.355+4.90*x*x,1.455+5.33*x*x,back);
- float shoulder=x-(mix(.423,.384,back)-.070*smoothstep(1.05,1.53,y))-.045*max(0.,z);
- float hole=max(shoulder-.82*max(1.27-y,0.),arm-.54);
- float neck=max(collar,hole);
+ // Rounded armhole and binding over the rib cage, in the unposed frame.
+ float axis=z+.151;
+ float shoulder=x-(mix(.344,.326,back)+.056*smoothstep(.06,.42,abs(axis)));
+ float opening=y-(1.113+3.05*axis*axis);
+ float hole=smoothMax(-smoothMax(-shoulder,-opening,.128),arm-.59,.037);
+ float neck=smoothMax(collar,hole,.026);
  float t=min(top,-neck);
  float waist=.476+.069*x+.028*back-y;
  float leg=min(waist,y+2.125+.054*z);
  float aa=max(.0007,fwidth(t));
- float at=smoothstep(-aa,aa,t)*(1.-smoothstep(.42,.52,arm));
- float bl=smoothstep(-.002,.002,leg)*(1.-smoothstep(.40,.54,arm));
+ float at=smoothstep(-aa,aa,t);
+ float bl=smoothstep(-max(fwidth(leg)*.6,.001),max(fwidth(leg)*.6,.001),leg)*(1.-smoothstep(.40,.54,arm));
  vec3 trim=vec3(.96,.76,.686)*(.67+.33*lit);
  wine*=.83+.17*smoothstep(.062,.075,top);
  wine+=.068*inkline(t-.018,.004)+.041*inkline(top-.073,.0038);
- wine-=.051*inkline(shoulder+.044-.31*max(1.27-y,0.),.0024)*smoothstep(1.17,1.36,y);
+ wine-=.051*inkline(hole+.029,.0024)*smoothstep(1.17,1.36,y);
  wine=mix(wine,trim,.72*inkline(top-.038,.004));
- float side=x-(.45-.088*smoothstep(.0,.54,y)-.12*smoothstep(.0,1.08,-y)-.104*smoothstep(1.49,2.1,-y))+.095*(z+.05);
- float legFold=z+.048-.10*y;
- side=mix(side,.55*legFold,smoothstep(.5,.91,-y));
- float panel=side+.026*sin(y*4.1);
- float seam=1.-smoothstep(.42,.79,-y);
- slate+=.038*smoothstep(-.006,.002,panel)*seam;
- slate-=.052*(seam*inkline(panel+.012,.004)+inkline(waist-.136,.003));
- slate+=.055*inkline(waist-.124,.003);
- slate=mix(slate,wine,.74*seam*inkline(panel-.027,.011)*smoothstep(.115,.19,waist));
- slate=mix(slate,trim,.71*inkline(leg-.025,.004));
+ // Side seam follows the thigh, knee and calf even during flexion.
+ float panel=z+.095+.065*smoothstep(.48,1.,-y)+.125*smoothstep(.94,1.56,-y)
+               +.075*smoothstep(-.29,.29,y)-.071*smoothstep(.19,.5,y);
+ float seam=smoothstep(.152,.299+.126*smoothstep(-.88,-.36,y),x)*smoothstep(.123,.153,waist);
+ slate+=(.014-.028*smoothstep(-.022,.025,panel))*seam;
+ slate-=.043*(seam*inkline(panel+.022,.0031)+inkline(waist-.131,.0034));
+ slate+=.037*inkline(waist-.117,.0031);
+ slate=mix(slate,wine,.53*seam*inkline(panel,.0074));
+ slate=mix(slate,trim,.59*inkline(leg-.025,.003));
+ float hemShade=(1.-smoothstep(.0,.043,abs(top)))*(1.-arm);
+ neutral*=1.-.060*hemShade-.022*(1.-smoothstep(.0,.019,abs(waist)))*(1.-arm);
  vec3 c=mix(mix(neutral,wine,at),slate,bl);
+ c+=vec3(1.,.92,.887)*sheen*(at+.76*bl);
+ c-=vec3(.027,.018,.024)*(1.-face)*(at+bl);
+
  c+=vec3(.013*noise+.022*knit)*(at+bl);
  return c-vec3(.072*edge);
 }
@@ -136,8 +151,8 @@ void main(){
   color=mix(color,vec3(.15,.077,.066),edge*.32);
   if(!flesh)color=mix(color,silk,.37);
   if(animated){
-    vec3 neutral=mix(vec3(.46,.395,.382),vec3(1.,.986,.969),pow(shade,1.13));
-    if(i==452 || (i>=500&&i<=503))color=neutral-edge*.14;
+    vec3 neutral=mix(vec3(.472,.382,.372),vec3(1.,.968,.931),pow(shade,1.04));
+    if(i==452 || (i>=500&&i<=503))color=neutral-edge*(exterior?.072:.14);
     if(i>=504&&i<=507)color=neutral*vec3(1.,.909,.899)+.034;
     if(i==453)color=vec3(tone);
     if(i==454||i==462)color=vec3(.118,.181,.196)+shade*.177;
@@ -298,17 +313,47 @@ async function unpack(name){
  return new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
 }
 async function figure(){
- const [first,second]=await Promise.all(['figure.bin?v=3','detail.bin?v=3'].map(unpack));
+ const [first,second]=await Promise.all(['figure.bin?v=4','detail.bin?v=4'].map(unpack));
  const all=new Uint8Array(first.byteLength+second.byteLength);
  all.set(new Uint8Array(first));all.set(new Uint8Array(second),first.byteLength);
  return expandFigure(all.buffer)
+}
+// Neutral standing pose. Each rotation starts at the preceding joint's new
+// position. The same chain drives bones, muscles, skin and clothing.
+function standingPose(){
+ const pose=new Float32Array(118*12);
+ const H=[.292,.135,.046],K=[.209,-1.052,-.157],A=[.186,-2.266,-.28],
+       N=[0,1.76,-.132],S=[.435,1.471,-.198],E=[.606,.759,-.341],W=[.848,.129,-.071];
+ const shin=-1.7,thigh=-2.95,trunk=1.85,upper=-3.3,forearm=7,palm=18;
+ function turn(v,angle){
+   const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+   return [v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]
+ }
+ function along(p,base,target,angle){
+   return turn(p.map((x,i)=>x-base[i]),angle).map((x,i)=>x+target[i])
+ }
+ const k=along(K,A,A,shin),h=along(H,K,k,thigh),n=along(N,H,h,trunk);
+ const s=along(S,H,h,trunk),e=along(E,S,s,upper),w=along(W,E,e,forearm);
+ function arc(start,end,from,to,base,target){
+   for(let j=start;j<=end;j++){
+     const angle=from+(to-from)*(j-start)/(end-start);
+     const [,c,s]=turn([0,1,0],angle);
+     const [,dy,dz]=along([0,-2.518,0],base,target,angle);
+     const settle=(j>=31 && j<=36) ? .042*(j-31)/5 : 0;
+     const transform=[1,0,0,0,0,c,-s,(dy+2.518)*.33,0,s,c,(dz-settle)*.33];
+     pose.set(transform,12*j);pose.set(transform,12*(j+59))
+   }
+ }
+ arc(0,13,trunk,thigh,H,h);arc(14,24,thigh,shin,K,k);arc(25,30,shin,0,A,A);
+ arc(31,36,trunk,.25,N,n);arc(37,48,trunk,upper,S,s);
+ arc(49,54,upper,forearm,E,e);arc(55,58,forearm,palm,W,w);
+ return pose
 }
 export class Plate{
  constructor(canvas){
   this.canvas=canvas; this.models={};this.x=0;this.y=0;this.zoom=1;this.yaw=-126;this.tilt=5;this.t=1.79;
   this.onDraw=()=>{};this.styleVersion=0;
-  this.cover=0;this.study=true;this.rest=new Float32Array(118*12);
-  for(let i=0;i<118;i++)this.rest[i*12]=this.rest[i*12+5]=this.rest[i*12+10]=1;
+  this.cover=0;this.study=true;this.rest=standingPose();
   const gl=this.g=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false,powerPreference:'low-power'});
   if(!gl)throw Error('WebGL 2');
   const program=(v,f)=>{

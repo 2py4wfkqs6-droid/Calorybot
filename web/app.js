@@ -1,6 +1,6 @@
-import {surface} from './surface.js?v=3';
-import {captions} from './labels.js?v=3';
-import {Plate} from './plate.js?v=3';
+import {surface} from './surface.js?v=4';
+import {captions} from './labels.js?v=4';
+import {Plate} from './plate.js?v=4';
 const $=id=>document.getElementById(id);
 const qa=(s,e=document)=>Array.from(e.querySelectorAll(s));
 const icon=name=>'<svg aria-hidden="true"><use href="#i-'+name+'"/></svg>';
@@ -353,7 +353,7 @@ function renderPage(next){
   a.innerHTML='<div id="frames">'+ex.phases.map((p,i)=>'<button data-step="'+i+'"><i style="background-position:'+i*25+'% center"></i>'+esc(p.title)+'</button>').join('')+'</div><p id="cue"></p><h2>Как приседать</h2><ol>'+ex.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+fold('Как упростить',ex.easier)+fold('Как выбрать глубину',ex.tips[2])+'<p class="note">'+esc(ex.safety)+'</p>';
   qa('[data-step]').forEach(b=>b.onclick=()=>{seek(ex.phases[+b.dataset.step].time);if($('board').getBoundingClientRect().bottom<60)go()});step=-1;phase()
  }else if(page==='work'){
-  a.innerHTML='<div class="pair"><button data-detail="1"><img src="detail1.webp?v=3" alt="">Большая ягодичная</button><button data-detail="0"><img src="detail2.webp?v=3" alt="">Квадрицепс</button></div><h2>Что работает</h2>'+
+  a.innerHTML='<div class="pair"><button data-detail="1"><img src="detail1.webp?v=4" alt="">Большая ягодичная</button><button data-detail="0"><img src="detail2.webp?v=4" alt="">Квадрицепс</button></div><h2>Что работает</h2>'+
    (fallback?'':'<div class="seg" id="roles"><button data-color="main">Основные</button><button data-color="roles">Все роли</button><button data-color="all">Без цвета</button></div>')+
    '<p class="note" id="legend"></p>'+[['primary','Основная работа'],['secondary','Помощь движению'],['support','Стабилизация']].map(([key,label])=>'<h3>'+label+'</h3>'+ex.anatomy.map((group,i)=>group.role===key?row(group.title,group.description,'data-group="'+i+'"'):'').join('')).join('');
   const showLegend=()=>{qa('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===highlight)));
@@ -374,7 +374,7 @@ function renderPage(next){
 const checked=new Set();
 qa('[data-page]').forEach(b=>b.onclick=()=>renderPage(b.dataset.page));
 $('posterView').onclick=()=>{
- $('results').innerHTML='<a href="views.webp?v=3" target="_blank" rel="noopener noreferrer"><img src="views.webp?v=3" alt="Мышцы спереди, сбоку и сзади" width="100%"></a><p class="note">Коснись иллюстрации для просмотра в полном разрешении.</p>';
+ $('results').innerHTML='<a href="views.webp?v=4" target="_blank" rel="noopener noreferrer"><img src="views.webp?v=4" alt="Мышцы спереди, сбоку и сзади" width="100%"></a><p class="note">Коснись иллюстрации для просмотра в полном разрешении.</p>';
  showDialog('Анатомическая стойка')
 };
 $('about').onclick=()=>{
@@ -388,9 +388,9 @@ $('about').onclick=()=>{
 };
 function useFilm(){
  pause();++aToken;fallback=true;$('veil').hidden=$('belly').hidden=true;ready=true;map=false;study=false;configure();$('detail').hidden=$('caption').hidden=true;$('callouts').replaceChildren();deselect();busy('');wideView(false);
- canvas.hidden=true;$('poster').hidden=true;film.hidden=false;film.loop=true;film.src='squat.mp4?v=3';
+ canvas.hidden=true;$('poster').hidden=true;film.hidden=false;film.loop=true;film.src='squat.mp4?v=4';
  film.onloadedmetadata=()=>{film.currentTime=t};
- film.onerror=()=>{film.hidden=true;$('poster').src='pose.webp?v=3';$('poster').hidden=false;busy('Видео не загрузилось. Проверь интернет.');$('play').disabled=true};
+ film.onerror=()=>{film.hidden=true;$('poster').src='pose.webp?v=4';$('poster').hidden=false;busy('Видео не загрузилось. Проверь интернет.');$('play').disabled=true};
  for(const id of ['layers','zoom','reset','switch'])$(id).hidden=true;
  $('guide').innerHTML='Видеорежим · 3D недоступно';$('explore').hidden=$('bodytools').hidden=true;$('learn').hidden=$('player').hidden=false;
  $('heading').innerHTML='<h1>Приседания</h1><p>С собственным весом</p>';document.body.classList.remove('map');renderPage(page)
@@ -398,7 +398,7 @@ function useFilm(){
 async function boot(){
  busy('Загружаем 3D…');
  try{
-  [db,[ex]]=await Promise.all([j('movement.json?v=3'),j('exercises.json')]);
+  [db,[ex]]=await Promise.all([j('movement.json?v=4'),j('exercises.json')]);
   for(const a of db.items){byBase[a.id]=a;for(const c of a.cells)byCell[c]=a}
   renderPage('steps');
  }catch(e){busy('Не удалось загрузить данные');$('article').innerHTML='<button class="link" id="retry">Повторить</button>';$('retry').onclick=()=>location.reload();return}
@@ -409,7 +409,13 @@ async function boot(){
     update(ready&&!fallback&&study&&!map&&labeled&&!selected&&!section&&pl.cover<=.7,layer);
     for(const a of qa('[data-angle]'))a.setAttribute('aria-pressed',String(Math.abs(Math.cos((pl.yaw-Number(a.dataset.angle))*Math.PI/180)-1)<.01));
    };
-   configure();camera();layers();pl.draw();$('poster').hidden=true;busy('');
+   // A shared view can open the fully clothed figure at a specific angle.
+   // Ordinary bot launches still start on the labelled muscle layer.
+   const view=new URLSearchParams(location.search).get('view');
+   const side=['front','side','back'].indexOf(view);
+   const preview=side>=0&&study&&!map;
+   if(preview) opacity=100;
+   configure();camera(preview?[0,-90,180][side]:undefined);layers();pl.draw();$('poster').hidden=true;busy('');
    canvas.addEventListener('webglcontextlost',useFilm,{once:true});
  }catch(e){console.warn('3D',e);useFilm()}
 }

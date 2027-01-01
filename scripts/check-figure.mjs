@@ -14,6 +14,29 @@ const poses = 16 + (pairs + extra) * 24 + (indices + detail) * 2;
 assert.equal(buf.length, poses + 115 * 118 * 48 + pairs * 6);
 const labels = new Set(), groups = new Set();
 const corrections = new Set();
+// Head, hands and feet are also visible on their own. Verify that every
+// shared vertex meets the outer shell in both the base pose and animation.
+const shell = new Map(), rims = new Map([[452, new Map()], [500, new Map()], [502, new Map()]]);
+const correctionStart = poses + 115*118*48;
+function sampleSeam(k, a, i, mirrored) {
+  const x = buf.readInt16LE(a);
+  const position = [k===452?Math.abs(x):x,buf.readInt16LE(a+2),buf.readInt16LE(a+4)].join(',');
+  const normal = [buf.readInt8(a+6)*(k===452&&x<0?-1:1),buf.readInt8(a+7),buf.readInt8(a+8)];
+  const weights = new Map();
+  for(let j=0;j<4;j++) {
+    const index=buf[a+16+j], w=buf[a+20+j];
+    if(w) weights.set(index,(weights.get(index)||0)+w);
+  }
+  const motion = Array.from(weights).sort(([a],[b])=>a-b);
+  const delta = mirrored ? buf.readIntLE(correctionStart+6*i,6) : 0;
+  const item={normal,motion,delta};
+  if(k===700) shell.set(position,item);
+  else {
+    const rim=rims.get(k);
+    if(!rim.has(position)) rim.set(position,[]);
+    rim.get(position).push(item);
+  }
+}
 let pos = 16;
 for (const [verts, count, mirrored] of [[pairs,indices,true],[extra,detail,false]]) {
   const part = i => (buf.readUInt16LE(pos + 24*i + 14) & 1023) - 1;
@@ -24,6 +47,7 @@ for (const [verts, count, mirrored] of [[pairs,indices,true],[extra,detail,false
       if (buf.readIntLE(poses+115*118*48+6*i,3)) corrections.add(k);
     }
     const a=pos+24*i;
+    if(k===700||rims.has(k)) sampleSeam(k,a,i,mirrored);
     assert.equal(buf[a+20]+buf[a+21]+buf[a+22]+buf[a+23],255);
     assert.ok(Math.max(buf[a+16],buf[a+17],buf[a+18],buf[a+19])<59);
   }
@@ -43,6 +67,21 @@ for (const [verts, count, mirrored] of [[pairs,indices,true],[extra,detail,false
     }
   }
   pos=start+count*2;
+}
+for(const [id,rim] of rims) {
+  let matches=0;
+  for(const [position,items] of rim){
+    const skin=shell.get(position);
+    if(!skin) continue;
+    for(const joint of items) {
+      assert.deepEqual(joint.motion,skin.motion,'Skinning discontinuity at '+id+' / '+position);
+      assert.equal(joint.delta,skin.delta,'Corrective discontinuity at '+id+' / '+position);
+      assert.ok(joint.normal.every((x,j)=>Math.abs(x-skin.normal[j])<=1),'Split normal at '+id+' / '+position);
+      matches++;
+    }
+  }
+  assert.equal(matches,({452:116,500:237,502:252})[id], 'Incomplete exterior seam on '+id);
+  console.log('Shared seam vertices',id,matches);
 }
 for (const item of db.items) for (const k of item.cells) {
   assert.ok(groups.has(k),item.ru);

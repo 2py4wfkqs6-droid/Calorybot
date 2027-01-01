@@ -29,7 +29,7 @@ function attempt(retries,args) {
   return out;
 }
 const url = 'https://' + token.split(':')[0] + '.tgcloud.ai/';
-const edition = 'data-edition="figure-03"';
+const edition = 'data-edition="figure-04"';
 const body = readFileSync('web/figure.bin');
 const detail = readFileSync('web/detail.bin');
 const image = readFileSync('scripts/avatar.jpg');
@@ -93,7 +93,7 @@ async function verifyPublicApp() {
   const page = await request('');
   if (!page.ok || !(await page.text()).includes(edition)) throw new Error('Atlas page not current');
   await Promise.all([['figure.bin',body],['detail.bin',detail]].map(async ([name,expected]) => {
-    const model = await request(name + '?v=3');
+    const model = await request(name + '?v=4');
     if (!model.ok || !Buffer.from(await model.arrayBuffer()).equals(expected))
       throw new Error('Public model differs from build at ' + name);
   }));
