@@ -16,10 +16,11 @@ function imageBytes(payload) {
 }
 export default async function (input) {
   await checkIdentity();
-  if (await kv.get('ball:avatar') === 'mira-v2') return 'portrait-ready';
+  if (!/^[0-9a-f]{64}$/.test(input.version)) throw new Error('Missing image version');
+  if (await kv.get('atlas:avatar') === input.version) return 'portrait-ready';
   const bytes = imageBytes(input.photo);
   if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.length !== input.length) throw new Error('Invalid portrait');
-  await api.setMyProfilePhoto({photo:{type:'static',photo:new InputFile(bytes,'mira.jpg',{type:'image/jpeg'})}});
-  await kv.set('ball:avatar','mira-v2');
+  await api.setMyProfilePhoto({photo:{type:'static',photo:new InputFile(bytes,'avatar.jpg',{type:'image/jpeg'})}});
+  await kv.set('atlas:avatar',input.version);
   return 'portrait-ready';
 }

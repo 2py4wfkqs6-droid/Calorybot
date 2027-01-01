@@ -1,5 +1,5 @@
 {
-  "name": "after-the-ball",
+  "name": "movement-atlas",
   "private": true,
   "type": "module",
   "dependencies": { "@tgcloud/cli": "0.3.0" },

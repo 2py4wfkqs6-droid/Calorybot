@@ -1,79 +1,66 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-edition="squat-01">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#161022">
-  <title>После бала</title>
-  <link rel="preload" href="waltz.webp" as="image">
-  <link rel="preload" href="italic-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="game.css?v=3">
-  <script defer src="https://telegram.org/js/telegram-web-app.js?65"></script>
-  <script defer src="game.js?v=3"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Атлас движений · Приседания</title>
+<link rel="icon" href="mark.svg"><link rel="preload" href="pose.webp" as="image">
+<link rel="stylesheet" href="atlas.css">
+<script async src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<script type="module" src="app.js"></script>
 </head>
 <body>
-<main id="ball" data-page="loading" data-edition="bows">
-<svg width="0" height="0" aria-hidden="true" style="position:absolute">
-  <defs>
-    <linearGradient id="gold" x2="0" y2="1">
-      <stop stop-color="#f9de96"/><stop offset=".18" stop-color="#fff5c9"/><stop offset=".41" stop-color="#d89a50"/><stop offset=".57" stop-color="#ffebae"/><stop offset=".8" stop-color="#b27239"/><stop offset="1" stop-color="#f9d487"/>
-    </linearGradient>
-    <linearGradient id="enamel" x2=".05" y2="1">
-      <stop stop-color="#b44667"/><stop offset=".09" stop-color="#a7365c"/><stop offset=".48" stop-color="#7c2346"/><stop offset=".53" stop-color="#6c1836"/><stop offset="1" stop-color="#4f0e2e"/>
-    </linearGradient>
-    <linearGradient id="ink" x2="0" y2="1">
-      <stop stop-color="#453764"/><stop offset=".14" stop-color="#3b2b57"/><stop offset=".85" stop-color="#211632"/><stop offset="1" stop-color="#352341"/>
-    </linearGradient>
-    <symbol id="hanger" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 4.5 2.6C12.3 10.2 12 11 12 12L2.7 17.5A1.35 1.35 0 0 0 3.4 20h17.2a1.35 1.35 0 0 0 .7-2.5L12 12M6 16q6 4 12 0"/></symbol>
-    <symbol id="back" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h16l2-2 2 2-2 2-2-2"/></symbol>
-    <symbol id="repeat" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6M10 9l5 3-5 3z"/></symbol>
-    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></symbol>
-    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
-    <symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1.2Q17 3 22 5v15q-5-2-10 1-5-3-10-1ZM12 6.2V21M5 8q2-.3 4 .8M5 11q2-.3 4 .8M15 8.8q2-1.1 4-.8M15 11.8q2-1.1 4-.8"/></symbol>
-    <symbol id="eye" viewBox="0 0 24 24"><path d="M1 12Q12-3 23 12 12 27 1 12ZM12 3V1M5 5 3 3M19 5l2-2"/><circle cx="12" cy="12" r="4"/></symbol>
-    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
-    <symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C11 9 10 11 1 12c9 1 10 3 11 12 1-9 2-11 11-12C14 11 13 9 12 0Z"/></symbol>
-    <symbol id="advance" viewBox="0 0 32 22"><path d="M1 3Q10 4 16 11Q22 4 31 3L16 17Z" fill="url(#gold)" stroke="#ffe8a3" stroke-width=".6"/><path d="m16 0 3 4-3 4-3-4z" fill="#ffe4a8" stroke="none"/></symbol>
-    <g id="vine" fill="none" stroke="url(#gold)" stroke-linecap="round" stroke-width="1.25">
-      <path d="M3 18q24-2 67-1c23 1 35-11 29-14-6-3-10 7-1 11q7 3 13-1M59 16c17-2 23-10 16-11-6 0-5 8 4 9 12 2 25-8 31-4"/>
-      <path fill="url(#gold)" stroke="none" d="M53 16c17-2 8-11 17-11-2 5 0 10-17 11M89 14Q80 13 81 4q6 2 8 10M72 18c16 0 24 10 29 1-8 2-10-3-29-1M17 17l10-2 10 2-10 2z"/>
-      <circle cx="46" cy="12" r="1.2"/><circle cx="104" cy="5" r="1"/>
-    </g>
-    <symbol id="crest" viewBox="0 0 240 34">
-      <use href="#vine"/><use href="#vine" transform="translate(240 0) scale(-1 1)"/>
-      <path fill="url(#gold)" stroke="none" d="m120 0 3 11 7-4-4 7 11 3-11 2 4 7-7-4-3 12-3-12-7 4 4-7-11-2 11-3-4-7 7 4Z"/>
-      <path d="m120 7 5 10-5 10-5-10z" fill="#932045" stroke="#fff1b1" stroke-width="1"/><path d="m120 11 2.3 6-2.3 4-2.3-4z" fill="#ffd7a7" stroke="none"/>
-    </symbol>
-    <symbol id="edge" viewBox="0 0 68 52">
-      <g stroke="url(#gold)" stroke-width="1.65" fill="none">
-        <path d="M3 49C4 40 1 15 13 12c8-2 11 8 4 9-5 1-7-5-3-6M6 29C6 9 23 4 35 6s11 11 5 10-4-8 1-6M18 10Q18 2 25 3C37 4 41 6 65 3M3 48Q7 34 10 33C24 27 28 11 34 14"/>
-        <path d="M31 9c-9 0-4 14-14 17 10-1 7-6 16-9M9 8C8 2 3 3 1 0q1 7 8 8M28 13c6-1 5-6 13-6" fill="url(#gold)" stroke="none"/>
-        <path d="M3 10 6 14 3 18 0 14zM13 1l4 2-4 3-4-3z" fill="#b03454" stroke-width="1"/>
-      </g>
-    </symbol>
-    <symbol id="banner" viewBox="0 0 320 60" preserveAspectRatio="none">
-      <path d="M2 30Q17 24 21 9Q32 14 40 4H280Q288 14 299 9Q303 24 318 30Q303 36 299 51Q288 46 280 56H40Q32 46 21 51Q17 36 2 30Z" fill="var(--coat,url(#enamel))" stroke="url(#gold)" stroke-width="2.3"/>
-      <path d="M10 30Q21 23 24 14Q34 16 42 8H278Q286 16 296 14Q299 23 310 30Q299 37 296 46Q286 44 278 52H42Q34 44 24 46Q21 37 10 30Z" stroke="#ffdc99" opacity=".58" stroke-width=".85"/>
-      <g stroke="url(#gold)" stroke-width="1"><path d="m14 30q16-10 13-11c-8-4-4 8 9 10M14 30q16 10 13 11c-8 4-4-8 9-10M306 30q-16-10-13-11c8-4 4 8-9 10M306 30q-16 10-13 11c8 4 4-8-9-10"/><path d="m21 30 4-4 6 4-6 4zM299 30l-4-4-6 4 6 4z" fill="url(#gold)"/></g>
-    </symbol>
-  </defs>
-</svg>
-<div id="set">
-  <canvas id="background" width="500" height="1024"></canvas>
-  <canvas id="previous" width="500" height="1024"></canvas>
-  <div id="air"></div>
-  <canvas id="hero" width="512" height="1024" hidden></canvas>
-  <div id="tint"></div>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+<defs>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-max" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M4.5 12h15M12 4.5v15"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5m-14-10.5h7M10.5 7v7"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.8q0-2.7 2.5-1.6l13 7.3q2.2 1.5 0 3l-13 7.3Q5 22 5 19.2Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4.3" d="M7.5 5v14m9-14v14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/></symbol>
+<symbol id="i-rotate" viewBox="0 0 24 24"><path d="M8 7c-8 1.5-9 10 4 10 12 0 13-8 4-10M9 14l3 3-3 3M12 4v6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+</defs></svg>
+<main id="root">
+<header><div class="brand"><img src="mark.svg" alt="" width="26" height="26">Атлас движений</div>
+<button id="switch"><svg><use href="#i-book"/></svg>Анатомия</button></header>
+<section class="heading" id="heading"><h1>Приседания</h1><p>С собственным весом</p></section>
+<div id="space">
+<div id="toolbar">
+<div class="seg" id="layers" aria-label="Слой модели"><button data-layer="muscles" aria-pressed="true">Мышцы</button><button data-layer="skeleton" aria-pressed="false">Скелет</button></div>
+<button id="lookup"><svg><use href="#i-search"/></svg>Найти</button>
 </div>
-<header id="top"></header>
-<div id="ribbon" role="status"></div>
-<div id="side"></div>
-<div id="bottom"><svg class="crest"><use href="#crest"/></svg><h1>После бала</h1><p class="loading">Зажигаем свечи…</p></div>
-<div id="toast" role="status"></div>
-<section id="film" hidden aria-label="Два поклона">
-  <video id="bows" playsinline webkit-playsinline preload="none" disablepictureinpicture disableremoteplayback aria-label="Принц Адриан дважды кланяется залу"></video>
-  <div id="filmActions"></div>
-</section>
+<div id="board">
+<img src="pose.webp" id="poster" alt="Приседание с подсветкой мышц">
+<canvas id="figure" role="img" aria-label="Трёхмерная модель. Потяни для поворота, коснись мышцы или кости, чтобы узнать название."></canvas>
+<video id="film" playsinline muted preload="none" poster="pose.webp" hidden></video>
+<div id="progress" role="status">Загружаем 3D…</div>
+<button class="round" id="expand" aria-label="На весь экран"><svg><use href="#i-max"/></svg></button>
+<div id="zoom"><button aria-label="Приблизить" id="closer"><svg><use href="#i-plus"/></svg></button><button aria-label="Отдалить" id="away"><svg><use href="#i-minus"/></svg></button></div>
+<button id="reset" class="round" aria-label="Вернуть исходный ракурс"><svg><use href="#i-home"/></svg></button>
+</div>
+<div id="pick" hidden></div>
+<div id="guide"><svg><use href="#i-rotate"/></svg><span>Поверни модель или коснись мышцы</span></div>
+<div id="player">
+<button id="play" aria-label="Воспроизвести"><svg><use href="#i-play"/></svg></button>
+<div id="scrub"><div><strong id="phase">Внизу</strong><span id="time">1,9 / 3,8 с</span></div><input id="line" aria-label="Момент приседания" type="range" min="0" max="380" value="190"></div>
+<button id="speed" aria-label="Скорость воспроизведения">1×</button>
+</div>
+<div id="bodytools" hidden><div class="seg" id="angles"><button data-angle="0">Спереди</button><button data-angle="-90">Сбоку</button><button data-angle="180">Сзади</button></div></div>
+</div>
+<div id="learn">
+<div role="group" id="tabs" aria-label="Об упражнении"><button data-page="steps" aria-pressed="true">Техника</button><button data-page="work">Мышцы</button><button data-page="errors">Ошибки</button></div>
+<section id="article"></section>
+</div>
+<div id="explore" hidden><h2>Послойный атлас</h2><p>Коснись структуры, чтобы узнать её название. Разведи пальцы для увеличения. Двумя пальцами можно перемещать модель.</p><button class="link" id="parts">Все структуры</button><p class="note">Здесь показана мужская анатомическая модель Z-Anatomy. Для приседаний используется женская модель.</p></div>
+<footer><button id="about"><svg><use href="#i-info"/></svg>О моделях и источниках</button></footer>
 </main>
-</body>
-</html>
+<dialog id="dialog"><div class="sheet"><div class="sheetTitle"><h2 id="sheetTitle"></h2><button class="round" id="close" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><div id="searchbar" hidden><input type="search" id="q" placeholder="Например, бедро или femur" aria-label="Поиск по названию" autocomplete="off"><div id="types" class="seg"></div></div><section id="results"></section></div></dialog>
+</body></html>
