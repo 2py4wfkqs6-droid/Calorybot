@@ -7,12 +7,12 @@
   <title>После бала</title>
   <link rel="preload" href="waltz.webp" as="image">
   <link rel="preload" href="italic-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="game.css?v=2">
+  <link rel="stylesheet" href="game.css?v=3">
   <script defer src="https://telegram.org/js/telegram-web-app.js?65"></script>
-  <script defer src="game.js?v=2"></script>
+  <script defer src="game.js?v=3"></script>
 </head>
 <body>
-<main id="ball" data-page="loading" data-edition="waltz">
+<main id="ball" data-page="loading" data-edition="bows">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <defs>
     <linearGradient id="gold" x2="0" y2="1">
@@ -26,6 +26,9 @@
     </linearGradient>
     <symbol id="hanger" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 4.5 2.6C12.3 10.2 12 11 12 12L2.7 17.5A1.35 1.35 0 0 0 3.4 20h17.2a1.35 1.35 0 0 0 .7-2.5L12 12M6 16q6 4 12 0"/></symbol>
     <symbol id="back" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h16l2-2 2 2-2 2-2-2"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6M10 9l5 3-5 3z"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
     <symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1.2Q17 3 22 5v15q-5-2-10 1-5-3-10-1ZM12 6.2V21M5 8q2-.3 4 .8M5 11q2-.3 4 .8M15 8.8q2-1.1 4-.8M15 11.8q2-1.1 4-.8"/></symbol>
     <symbol id="eye" viewBox="0 0 24 24"><path d="M1 12Q12-3 23 12 12 27 1 12ZM12 3V1M5 5 3 3M19 5l2-2"/><circle cx="12" cy="12" r="4"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
@@ -67,6 +70,10 @@
 <div id="side"></div>
 <div id="bottom"><svg class="crest"><use href="#crest"/></svg><h1>После бала</h1><p class="loading">Зажигаем свечи…</p></div>
 <div id="toast" role="status"></div>
+<section id="film" hidden aria-label="Два поклона">
+  <video id="bows" playsinline webkit-playsinline preload="none" disablepictureinpicture disableremoteplayback aria-label="Принц Адриан дважды кланяется залу"></video>
+  <div id="filmActions"></div>
+</section>
 </main>
 </body>
 </html>

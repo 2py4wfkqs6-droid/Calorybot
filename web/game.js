@@ -199,14 +199,82 @@
     button(bottom,'subtle','На обложку',home);
   }
   const cutaways={balcony:'prince',pact:'mira',again:'mira',choice:'mira',silence:'adrian',hand:'adrian',wait:'prince',approach:'mira',announce:'host',sleeve:'adrian',encore:'mira',flute:'mira',shoes:'mira'};
+  const clip=$('bows'),film=$('film'),actions=$('filmActions');
+  let stopFilm=null,loadingFilm=false;
+  function prepareFilm(){
+    if(loadingFilm || (clip.src && !clip.error))return;
+    loadingFilm=true;
+    // Load once even on WebViews that defer video preloading or require range requests.
+    fetch('bows.mp4').then(async response=>{
+      if(!response.ok)throw Error('Film unavailable');
+      const bytes=await response.arrayBuffer();
+      if(stopFilm)return;
+      clip.preload='auto';
+      clip.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+    }).catch(()=>{}).finally(()=>{loadingFilm=false});
+  }
+  function playBows(repeat=false){
+    if(stopFilm)return;
+    if(!clip.src || clip.error)clip.src='bows.mp4';
+    layout('film');
+    film.hidden=false;
+    let watchdog;
+    function finish(){
+      if(stopFilm!==finish)return;
+      stopFilm=null;
+      clearTimeout(watchdog);
+      document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('pagehide',finish);
+      clip.onended=clip.onerror=clip.onplaying=clip.ontimeupdate=null;
+      clip.pause();
+      film.hidden=true;
+      film.classList.remove('playing');
+      actions.replaceChildren();
+      scene('balcony',!repeat);
+    }
+    function watch(){
+      clearTimeout(watchdog);
+      if(!document.hidden)watchdog=setTimeout(finish,5500);
+    }
+    function visibility(){
+      if(document.hidden){clearTimeout(watchdog);clip.pause()}
+      else play();
+    }
+    function syncSound(){
+      toggle.innerHTML=icon(clip.muted?'mute':'sound');
+      toggle.setAttribute('aria-label',clip.muted?'Включить звук':'Выключить звук');
+    }
+    function play(){
+      watch();
+      clip.play().catch(err=>{
+        if(stopFilm!==finish||document.hidden||err.name==='AbortError')return;
+        if(err.name==='NotAllowedError'&&!clip.muted){clip.muted=true;syncSound();play()}
+        else finish();
+      });
+    }
+    stopFilm=finish;
+    const toggle=button(actions,'round','',()=>{clip.muted=!clip.muted;syncSound();if(clip.paused)play()});
+    syncSound();
+    button(actions,'skip','Пропустить'+icon('back'),finish);
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',finish);
+    clip.onended=clip.onerror=finish;
+    clip.onplaying=()=>film.classList.add('playing');
+    clip.ontimeupdate=watch;
+    if(clip.currentTime)clip.currentTime=0;
+    play();
+  }
   const effects={start:'I  ·  Два поклона',call:'II  ·  Чужое имя',score:'II  ·  Чужое имя',wait:'III  ·  Его слово',piano:'III  ·  На бис',announce:'III  ·  Чернила',ink:'Ты нашла след чужой правки',pulse:'Адриан доверился тебе',excuse:'Теперь ты знаешь его секрет'};
   function scene(id,store=true,replay=false){
     const [who,line,e,next,place]=story[id];
+    if(id==='start'||id==='applause'||id==='bow')prepareFilm();
     if(!replay) {
       user.node=id;
       if(store)save();
-      if(log.at(-1)!==id)log.push(id);
-      try{localStorage.setItem(logKey,JSON.stringify(log))}catch{}
+      if(log.at(-1)!==id){
+        log.push(id);
+        try{localStorage.setItem(logKey,JSON.stringify(log))}catch{}
+      }
     }
     const thought=who==='Мысли Миры';
     const choices=Array.isArray(next),final=next===null;
@@ -230,13 +298,14 @@
       animate($('ribbon'),'mark');
     }
     if(id==='shoes')button(side,'shortcut',icon('hanger')+'Поправить наряд',()=>closet('scene'));
+    if(id==='balcony')button(side,'shortcut',icon('repeat')+'Посмотреть снова',()=>playBows(true));
     if(final) {
       action(bottom,replay?'К финалам':'Сыграть снова',replay?collection:begin);
       button(bottom,'subtle',replay?'На обложку':'Мои финалы · '+user.endings.length+' из 3',replay?home:collection);
     } else if(choices) {
       next.forEach(([label,target])=>action(bottom,label,()=>scene(target),'choice'));
     } else {
-      const advance=()=>scene(next);
+      const advance=()=>id==='bow'?playBows():scene(next);
       button(bottom.firstChild,'hint',icon('advance'),advance,'Дальше');
       ball.onclick=advance;
     }
@@ -336,7 +405,8 @@
     }catch{}
   }
   function goBack() {
-    if(ball.dataset.bare)ball.onclick();
+    if(stopFilm)stopFilm();
+    else if(ball.dataset.bare)ball.onclick();
     else if(page==='closet')exitCloset();
     else if(page==='history')scene(user.node,false);
     else if(page!=='home')home();
@@ -344,7 +414,7 @@
   async function boot(){
     try{tg?.ready();tg?.expand();tg?.setHeaderColor('#161022');tg?.setBackgroundColor('#161022')}catch{}
     const profile=connected?rpc({action:'load'}).catch(()=>null):null;
-    const script=fetch('pilot.json?v=2').then(r=>r.json());
+    const script=fetch('pilot.json?v=3').then(r=>r.json());
     const allArt=Promise.all(['waltz','palace',...textures,'court','details'].map(loadArt));
     [story]=await Promise.all([script,allArt]);
     const cloud=await profile;isOnline=!!cloud;
