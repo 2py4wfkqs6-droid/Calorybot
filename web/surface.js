@@ -1,5 +1,5 @@
 // Display the female anatomy in its neutral pose, or highlight groups during the exercise.
-export function surface(db, layer, selected, study, showDetail, highlight, ex, depth=0) {
+export function surface(db, layer, selected, study, showDetail, highlight, ex, depth=0, thighDepth=0) {
  const lookup=[], detail=new Set(db.hide);
  for(const a of db.items)for(const id of a.cells)lookup[id]=a;
  const active=new Set(selected?.ids||[]), bone=layer==='skeleton';
@@ -14,6 +14,8 @@ export function surface(db, layer, selected, study, showDetail, highlight, ex, d
    // Peel the paired abdominal surfaces together while keeping the midline landmark.
    const cell=id-id%2;
    if(!active.has(i)){
+     if(thighDepth>0&&(cell===202||cell===204))return;
+     if(thighDepth>1&&(cell===232||cell===234))return;
      if((cell===188||cell===606)&&depth>0)return;
      if(cell===602&&depth!==1)return;
      if(cell===604&&depth!==2)return;
@@ -30,6 +32,7 @@ export function surface(db, layer, selected, study, showDetail, highlight, ex, d
       else if(secondary.has(id))value=highlight==='roles'?148:(id===202||id===203?212:0);
       else if(hold.has(id)&&highlight==='roles'){blue=255;value=168}
    }
+   if(study&&!bone&&thighDepth>0&&!selected&&muscle)value=cell===608?255:52;
    return [value,muscle?255:60,blue,it.sides[0]?255:128]
  }
 }

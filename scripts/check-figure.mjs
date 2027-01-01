@@ -101,3 +101,62 @@ for (let depth=0;depth<3;depth++) {
 }
 for (let i=poses;i<poses+115*118*48;i+=4) assert.ok(Number.isFinite(buf.readFloatLE(i)));
 console.log('Verified',pairs*2+extra,'vertices,',(2*indices+detail)/3,'triangles,',groups.size,'parts,',corrections.size,'corrective pairs and 115 frames');
+
+// Deep thigh view must peel only the intended muscle pairs, independently
+// of the abdominal wall and the selected side.
+assert.deepEqual(db.muscles.vastus_intermedius,[608,609]);
+assert.deepEqual(db.items.find(e=>e.id==='vastus_intermedius').cells,[608,609]);
+for(let depth=0;depth<=2;depth++){
+  const show=surface(db,'muscles',null,true,false,'main',exercises[0],0,depth);
+  for(const side of [1,2]){
+    assert.ok(show(608+side) && show(188+side) && show(238+side));
+    for(const k of [202,204])assert.equal(!!show(k+side),depth===0);
+    for(const k of [232,234])assert.equal(!!show(k+side),depth<2);
+  }
+}
+
+// Track near pairs of vertices through the entire animation. This is a
+// regression test for drifting attachments, not a test of anatomical validity.
+const findParts = new Map([168,202,232,234,238,308,608].map(k=>[k,[]]));
+for(let i=0;i<pairs;i++){
+  const a=16+24*i, k=(buf.readUInt16LE(a+14)&1023)-1;
+  if(!findParts.has(k))continue;
+  const xyz=[0,2,4].map(o=>buf.readInt16LE(a+o)*1000/16383.5);
+  findParts.get(k).push({i,a,xyz});
+}
+function transform(v,t){
+  const ramp=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  const flex=ramp((t/30-.18)/1.62)*ramp((3.57-t/30)/1.48);
+  const local=v.xyz.map((x,i)=>x+flex*buf.readInt8(correctionStart+6*v.i+i)*29.7/127);
+  const result=[0,0,0];
+  for(let n=0;n<4;n++){
+    const weight=buf[v.a+20+n]/255;
+    if(!weight)continue;
+    const matrix=poses+48*(118*t+buf[v.a+16+n]);
+    for(let i=0;i<3;i++){
+      const row=matrix+16*i;
+      let val=1000*buf.readFloatLE(row+12);
+      for(let j=0;j<3;j++)val+=local[j]*buf.readFloatLE(row+4*j);
+      result[i]+=weight*val;
+    }
+  }
+  return result;
+}
+const sqDist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+for(const [part,bone] of [[168,238],[608,238],[202,308],[232,308],[234,308],[608,308]]){
+  let pair,dist=Infinity;
+  const anchor=findParts.get(bone);
+  for(const v of findParts.get(part)){
+    if(part===168&&v.xyz[1]>751)continue;
+    for(const b of anchor){
+      const d=sqDist(v.xyz,b.xyz);
+      if(d<dist){dist=d;pair=[v,b]}
+    }
+  }
+  assert.ok(dist<1.44,'Attachment missing '+part+'/'+bone);
+  for(let t=0;t<115;t++){
+    const [a,b]=pair.map(v=>transform(v,t));
+    assert.ok(sqDist(a,b)<2.25,'Attachment drift '+part+'/'+bone+' in frame '+t);
+  }
+}
+console.log('Verified thigh layers and six animated attachment landmarks');

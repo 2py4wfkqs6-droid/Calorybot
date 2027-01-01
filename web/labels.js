@@ -30,6 +30,7 @@ export function captions(root,pl,select){
    root.replaceChildren();
    if(!enabled||pl.zoom>1.16||Math.abs(pl.tilt)>12||Math.abs(pl.x)+Math.abs(pl.y)>.03)return;
    timer=setTimeout(()=>{
+     if(pl.exporting)return;
      const {g,w,h}=pl, W=pl.canvas.clientWidth,H=pl.canvas.clientHeight;
      if(!w||!h||W<280||H<330||W/H<.565)return;
      const a=((pl.yaw%360)+360)%360, angle=Math.min(a,360-a);
@@ -71,7 +72,13 @@ export function captions(root,pl,select){
          key=id;best=cost
        }
        if(!anchor||!profile&&((anchor[0]<W*.395&&right)||(anchor[0]>W*.605&&!right)))continue;
-       const [x,y]=anchor,py=(y0>.72&&!right?Math.min(y0*H,H-108):y0*H);
+       const [x,y]=anchor;
+       // Leave room for the full-screen and 4K controls above the first right label.
+       let py=y0>.72&&!right?Math.min(y0*H,H-108):y0*H;
+       if(right&&y0<.19){
+         py=Math.max(py,113);
+         if(py+35>H*.324)continue
+       }
        if(!right&&y0>.72&&py-H*.65<39)continue;
        if(H<430&&y0<.19)continue;
        if(H<410&&y0>.72)continue;

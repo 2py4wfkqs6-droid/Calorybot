@@ -1,6 +1,6 @@
-import {surface} from './surface.js?v=4';
-import {captions} from './labels.js?v=4';
-import {Plate} from './plate.js?v=4';
+import {surface} from './surface.js?v=5';
+import {captions} from './labels.js?v=5';
+import {Plate} from './plate.js?v=5';
 const $=id=>document.getElementById(id);
 const qa=(s,e=document)=>Array.from(e.querySelectorAll(s));
 const icon=name=>'<svg aria-hidden="true"><use href="#i-'+name+'"/></svg>';
@@ -55,7 +55,7 @@ function cover(){
  if(!pl||!ready||fallback)return;
  pl.cover=mix/100;
  if(!map&&!selected){
-   const note=section?.area==='Живот'?['Прямая и наружная косая мышцы','Внутренняя косая мышца','Поперечная мышца живота'][section.depth]:null;
+   const note=section?.area==='Бёдра'&&section.depth?'Выделена промежуточная широкая мышца':section?.area==='Живот'?['Прямая и наружная косая мышцы','Внутренняя косая мышца','Поперечная мышца живота'][section.depth]:null;
    $('guide').lastElementChild.textContent=mix>70?'Коснись фигуры, чтобы открыть анатомию':note||(layer==='skeleton'?'Поверни модель или коснись кости':'Поверни модель или коснись мышцы');
  }
  pl.invalidate()
@@ -68,6 +68,9 @@ function layers(){
  $('detail').setAttribute('aria-pressed',String(deep));
  $('detail').setAttribute('aria-label',deep?'Вернуть внешний контур':'Открыть мышцы лица, кистей и стоп');
  $('detail').querySelector('span').textContent=deep?'Контур':'Глубже';
+ $('ultra').hidden=map||fallback||!ready;
+ $('thigh').hidden=map||fallback||section?.area!=='Бёдра'||isolated||layer==='skeleton';
+ for(const b of qa('[data-quad]'))b.setAttribute('aria-pressed',String(+b.dataset.quad===section?.depth));
  $('belly').hidden=map||fallback||section?.area!=='Живот'||isolated||layer==='skeleton';
  for(const b of qa('[data-depth]'))b.setAttribute('aria-pressed',String(+b.dataset.depth===section?.depth));
  cover();
@@ -80,7 +83,7 @@ function layers(){
  }else{
    pl.show(['body']);
    const focusDepth=active.has(605)||active.has(606)?2:active.has(603)||active.has(604)?1:0;
-   pl.style(surface(db,layer,selected,study,deep,highlight,ex,section?.depth??focusDepth));
+   pl.style(surface(db,layer,selected,study,deep,highlight,ex,section?.area==='Живот'?section.depth:focusDepth,section?.area==='Бёдра'?section.depth:0));
  }
  let ids=selected?.ids;
  pl.isolated=isolated&&ids?.length?[...ids]:null;
@@ -176,7 +179,7 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
  const p=pts.get(e.pointerId);if(!p||!pl)return;
- if(!moved&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<4)return;moved=true;
+ if(!moved&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<4)return;moved=true;pl.dragging=true;
  const dx=e.clientX-p.x,dy=e.clientY-p.y;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pts.size===2){
   const pos=pair();zoom(pos[0]/Math.max(1,dist));pl.x=clamp(pl.x+(pos[1]-mid[1])/canvas.clientWidth,-pl.zoom,pl.zoom);pl.y=clamp(pl.y+(pos[2]-mid[2])/canvas.clientHeight,-pl.zoom,pl.zoom);mid=pos;dist=pos[0];
@@ -184,8 +187,12 @@ canvas.onpointermove=e=>{
  else{pl.yaw-=dx*.58;pl.tilt=clamp(pl.tilt+dy*.43,-85,85)}
  pl.invalidate()
 };
-canvas.onpointerup=e=>{if(pts.delete(e.pointerId)&&!moved)pick(e.clientX,e.clientY)};
-canvas.onpointercancel=e=>pts.delete(e.pointerId);
+function releasePointer(e){
+ if(!pts.delete(e.pointerId))return;
+ if(!pts.size&&pl.dragging){pl.dragging=false;pl.invalidate()}
+ if(e.type==='pointerup'&&!moved)pick(e.clientX,e.clientY)
+}
+canvas.onpointerup=canvas.onpointercancel=releasePointer;
 canvas.onwheel=e=>{if(e.ctrlKey||e.metaKey||wide()){e.preventDefault();zoom(Math.exp(-e.deltaY*.002))}};
 function phase(){
  const n=t<.30?0:t<1.8?1:t<2.1?2:t<3.3?3:4;
@@ -210,7 +217,7 @@ function tick(now){
  raf=requestAnimationFrame(tick)
 }
 function setPlaying(value){
- playing=value;$('play').innerHTML=icon(value?'pause':'play');$('play').setAttribute('aria-label',value?'Пауза':'Воспроизвести');
+ playing=value;if(pl&&pl.playing!==value){pl.playing=value;if(!fallback)pl.invalidate()}$('play').innerHTML=icon(value?'pause':'play');$('play').setAttribute('aria-label',value?'Пауза':'Воспроизвести');
  if(value){last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
  else cancelAnimationFrame(raf)
 }
@@ -258,15 +265,15 @@ for(const button of qa('[data-region]'))button.onclick=()=>{
  if(button.getAttribute('aria-pressed')==='true'){reset();go();return}
  deselect();
  const [title,yaw,center,extent]=zones[+button.dataset.region];
- if(title==='Живот'){layer='muscles';opacity=0}
+ if(title==='Живот'||title==='Бёдра'){layer='muscles';opacity=0}
  section={area:title,depth:0,focus:{center,extent:[extent*.57,extent*.65,extent*.26]}};
  button.setAttribute('aria-pressed','true');camera(yaw,title==='Стопы'?18:0);layers();backState();go()
 };
-for(const b of qa('[data-depth]'))b.onclick=()=>{
- if(!section||section.area!=='Живот')return;
+for(const b of qa('[data-depth],[data-quad]'))b.onclick=()=>{
+ if(!section||section.area!==(b.hasAttribute('data-quad')?'Бёдра':'Живот'))return;
  selected=null;isolated=false;contextBones=false;opacity=0;
  $('pick').hidden=true;$('guide').hidden=false;
- section.depth=Number(b.dataset.depth);layers();
+ section.depth=Number(b.dataset.depth??b.dataset.quad);layers();
 };
 function configure(){
  $('switch').innerHTML=map?icon('left')+'Назад':icon('book')+'Атлас';
@@ -296,7 +303,76 @@ function showDialog(title,showSearch=false){
  pause();$('sheetTitle').textContent=title;$('searchbar').hidden=!showSearch;$('results').scrollTop=0;
  if(!dialog.open)dialog.showModal();backState()
 }
-dialog.onclose=backState;
+// Render the actual geometry in six overlapping tiles. Do not retain a
+// full-size depth buffer, object ID buffer or multisampled target on phones.
+let printURL=null,printJob=0;
+function releasePrint(){
+ ++printJob;
+ if(printURL){URL.revokeObjectURL(printURL);printURL=null}
+ if($('printBox')||$('printStatus'))$('results').replaceChildren()
+}
+$('ultra').onclick=async()=>{
+ if(!pl||!ready||fallback||map||pl.exporting)return;
+ cancelAnimationFrame(turnRAF);pause();
+ const job=++printJob,results=$('results'),out=document.createElement('canvas');
+ const alive=()=>dialog.open&&job===printJob&&!fallback;
+ results.innerHTML='<div id="printStatus" role="status"><p>Готовим кадр 4K…</p><progress value="0" max="6"></progress></div>';
+ showDialog('Кадр 4K');
+ const progress=results.querySelector('progress');
+ try{
+  out.width=2160;out.height=3840;
+  const ctx=out.getContext('2d',{alpha:false});
+  if(!ctx)throw Error('Canvas');
+  pl.exporting=true;
+  const original=canvas.style.visibility;
+  try{
+   canvas.style.visibility='hidden';
+   for(let y=0;y<3840;y+=1280)for(let x=0;x<2160;x+=1080){
+    await new Promise(requestAnimationFrame);
+    if(!alive())return;
+    pl.draw({x,y});
+    if(pl.g.isContextLost()||canvas.width!==1144)throw Error('WebGL');
+    ctx.drawImage(canvas,32,32,1080,1280,x,y,1080,1280);
+    progress.value++;
+   }
+  }finally{
+   pl.exporting=false;canvas.style.visibility=original;pl.frameKey=null;
+   if(!fallback)pl.invalidate()
+  }
+  ctx.fillStyle='#777170';ctx.font='20px sans-serif';ctx.textAlign='center';
+  ctx.fillText('Атлас движений   ·   Female Anatomy © CheRa   /   Draw Practice Lab   ·   адаптация   ·   CC BY 4.0   ·   MakeHuman CC0',1080,3816);
+  const blob=await new Promise(r=>out.toBlob(r,'image/png'));
+  if(!alive())return;
+  if(!blob)throw Error('Image encoding');
+  printURL=URL.createObjectURL(blob);
+  results.innerHTML='<div id="printBox"><img id="printImage" alt="Выбранный ракурс модели в 4K" width="2160" height="3840"></div>'+
+    '<div class="printActions"><button class="link" id="printZoom">Увеличить</button><a id="savePrint" download="atlas-4k.png">Сохранить PNG</a></div>'+
+    '<small>2 160 × 3 840 пикселей. Коснись участка для увеличения. На iPhone можно удержать картинку для сохранения.</small>';
+  const box=$('printBox'),img=$('printImage'),button=$('printZoom');
+  img.src=$('savePrint').href=printURL;
+  const save=$('savePrint');
+  if(typeof File==='function'&&navigator.share&&navigator.canShare){
+   const data={files:[new File([blob],'atlas-4k.png',{type:'image/png'})]};
+   if(navigator.canShare(data))save.onclick=async e=>{
+    e.preventDefault();
+    try{await navigator.share(data)}
+    catch(err){if(err.name!=='AbortError'){save.onclick=null;save.textContent='Скачать PNG'}}
+   }
+  }
+  let large=false;
+  function scale(x=.5,y=.5){
+   large=!large;img.classList.toggle('full',large);
+   img.style.width=large?Math.max(2160/(devicePixelRatio||1),box.clientWidth*2)+'px':'';
+   button.textContent=large?'Целиком':'Увеличить';button.setAttribute('aria-pressed',String(large));
+   box.scrollLeft=img.clientWidth*x-box.clientWidth/2;box.scrollTop=img.clientHeight*y-box.clientHeight/2
+  }
+  button.onclick=()=>scale();
+  img.onclick=e=>{const r=img.getBoundingClientRect();scale((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)}
+ }catch(e){
+  if(alive())results.innerHTML='<p id="printStatus">Не удалось собрать кадр 4K. Закрой окно и попробуй ещё раз.</p>';
+ }finally{out.width=out.height=1}
+};
+dialog.onclose=()=>{releasePrint();backState()};
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 $('close').onclick=()=>dialog.close();
 function row(title,desc,key){
@@ -353,7 +429,7 @@ function renderPage(next){
   a.innerHTML='<div id="frames">'+ex.phases.map((p,i)=>'<button data-step="'+i+'"><i style="background-position:'+i*25+'% center"></i>'+esc(p.title)+'</button>').join('')+'</div><p id="cue"></p><h2>Как приседать</h2><ol>'+ex.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+fold('Как упростить',ex.easier)+fold('Как выбрать глубину',ex.tips[2])+'<p class="note">'+esc(ex.safety)+'</p>';
   qa('[data-step]').forEach(b=>b.onclick=()=>{seek(ex.phases[+b.dataset.step].time);if($('board').getBoundingClientRect().bottom<60)go()});step=-1;phase()
  }else if(page==='work'){
-  a.innerHTML='<div class="pair"><button data-detail="1"><img src="detail1.webp?v=4" alt="">Большая ягодичная</button><button data-detail="0"><img src="detail2.webp?v=4" alt="">Квадрицепс</button></div><h2>Что работает</h2>'+
+  a.innerHTML='<div class="pair"><button data-detail="1"><img src="detail1.webp?v=5" alt="">Большая ягодичная</button><button data-detail="0"><img src="detail2.webp?v=5" alt="">Квадрицепс</button></div><h2>Что работает</h2>'+
    (fallback?'':'<div class="seg" id="roles"><button data-color="main">Основные</button><button data-color="roles">Все роли</button><button data-color="all">Без цвета</button></div>')+
    '<p class="note" id="legend"></p>'+[['primary','Основная работа'],['secondary','Помощь движению'],['support','Стабилизация']].map(([key,label])=>'<h3>'+label+'</h3>'+ex.anatomy.map((group,i)=>group.role===key?row(group.title,group.description,'data-group="'+i+'"'):'').join('')).join('');
   const showLegend=()=>{qa('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===highlight)));
@@ -374,7 +450,7 @@ function renderPage(next){
 const checked=new Set();
 qa('[data-page]').forEach(b=>b.onclick=()=>renderPage(b.dataset.page));
 $('posterView').onclick=()=>{
- $('results').innerHTML='<a href="views.webp?v=4" target="_blank" rel="noopener noreferrer"><img src="views.webp?v=4" alt="Мышцы спереди, сбоку и сзади" width="100%"></a><p class="note">Коснись иллюстрации для просмотра в полном разрешении.</p>';
+ $('results').innerHTML='<a href="views.webp?v=5" target="_blank" rel="noopener noreferrer"><img src="views.webp?v=5" alt="Мышцы спереди, сбоку и сзади" width="100%"></a><p class="note">Коснись иллюстрации для просмотра в полном разрешении.</p>';
  showDialog('Анатомическая стойка')
 };
 $('about').onclick=()=>{
@@ -387,10 +463,10 @@ $('about').onclick=()=>{
  showDialog('О моделях и источниках')
 };
 function useFilm(){
- pause();++aToken;fallback=true;$('veil').hidden=$('belly').hidden=true;ready=true;map=false;study=false;configure();$('detail').hidden=$('caption').hidden=true;$('callouts').replaceChildren();deselect();busy('');wideView(false);
- canvas.hidden=true;$('poster').hidden=true;film.hidden=false;film.loop=true;film.src='squat.mp4?v=4';
+ pause();++aToken;fallback=true;$('ultra').hidden=$('thigh').hidden=true;if(pl?.exporting)dialog.close();$('veil').hidden=$('belly').hidden=true;ready=true;map=false;study=false;configure();$('detail').hidden=$('caption').hidden=true;$('callouts').replaceChildren();deselect();busy('');wideView(false);
+ canvas.hidden=true;$('poster').hidden=true;film.hidden=false;film.loop=true;film.src='squat.mp4?v=5';
  film.onloadedmetadata=()=>{film.currentTime=t};
- film.onerror=()=>{film.hidden=true;$('poster').src='pose.webp?v=4';$('poster').hidden=false;busy('Видео не загрузилось. Проверь интернет.');$('play').disabled=true};
+ film.onerror=()=>{film.hidden=true;$('poster').src='pose.webp?v=5';$('poster').hidden=false;busy('Видео не загрузилось. Проверь интернет.');$('play').disabled=true};
  for(const id of ['layers','zoom','reset','switch'])$(id).hidden=true;
  $('guide').innerHTML='Видеорежим · 3D недоступно';$('explore').hidden=$('bodytools').hidden=true;$('learn').hidden=$('player').hidden=false;
  $('heading').innerHTML='<h1>Приседания</h1><p>С собственным весом</p>';document.body.classList.remove('map');renderPage(page)
@@ -398,7 +474,7 @@ function useFilm(){
 async function boot(){
  busy('Загружаем 3D…');
  try{
-  [db,[ex]]=await Promise.all([j('movement.json?v=4'),j('exercises.json')]);
+  [db,[ex]]=await Promise.all([j('movement.json?v=5'),j('exercises.json')]);
   for(const a of db.items){byBase[a.id]=a;for(const c of a.cells)byCell[c]=a}
   renderPage('steps');
  }catch(e){busy('Не удалось загрузить данные');$('article').innerHTML='<button class="link" id="retry">Повторить</button>';$('retry').onclick=()=>location.reload();return}

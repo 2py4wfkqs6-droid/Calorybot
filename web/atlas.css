@@ -41,7 +41,7 @@ p{font-size:16px;line-height:1.45;color:#464547}p+p{margin-top:12px}
 #tabs button[aria-pressed=true]{color:var(--accent);border-color:currentColor;font-weight:680}
 #frames{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:17px -5px 12px}
 #frames button{display:flex;flex-direction:column;gap:4px;border:1px solid transparent;border-radius:11px;padding:4px 1px 8px;font-size:13px;color:var(--gray)}
-#frames button i{display:block;width:100%;aspect-ratio:1;background:url(phases.webp?v=4) 0 center/500% auto no-repeat;pointer-events:none}
+#frames button i{display:block;width:100%;aspect-ratio:1;background:url(phases.webp?v=5) 0 center/500% auto no-repeat;pointer-events:none}
 #frames button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);font-weight:650}
 #cue{color:var(--text);min-height:50px;font-weight:500;line-height:1.35;font-size:17px}
 #article,#explore{margin-bottom:27px}#explore p{color:var(--gray)}
@@ -122,3 +122,14 @@ footer{flex-direction:column;justify-content:center;align-items:center}
 #belly button{padding-inline:3px;font-size:13px}
 .study:not(.wide) #board{height:clamp(298px,calc(100svh - var(--safe) - 319px),720px)}
 @media(orientation:landscape) and (max-height:510px){.study:not(.wide) #board{height:68svh}.wide #veil{margin-inline:9vw;min-height:24px}.wide #veil input,.wide #coverToggle{height:24px;min-height:24px}.wide #belly:not([hidden])~#guide{display:none}}
+
+#ultra{right:7px;top:54px;font-weight:650;font-size:15px;letter-spacing:-.3px}
+#thigh{margin:4px 0}#thigh button{padding-inline:2px;font-size:13px}
+#printStatus{padding:24px 0 42px;text-align:center;color:var(--text)}
+#printStatus progress{accent-color:var(--accent);height:6px;max-width:90%}
+#printBox{width:100%;height:min(56dvh,630px);overflow:auto;overscroll-behavior:contain;background:white;touch-action:pan-x pan-y;border:1px solid #eeeae9;border-radius:12px}
+#printImage{height:auto;max-width:none;display:block;margin:0 auto;width:min(100%,31.48dvh,353px);cursor:zoom-in;-webkit-user-select:auto;-webkit-touch-callout:default}
+#printImage.full{cursor:zoom-out}
+.printActions{display:flex;align-items:center;justify-content:space-between;margin:9px 0 3px}
+.printActions .link{margin:0;width:auto;padding-inline:0}
+#results .printActions a{text-decoration:none;font-weight:550}

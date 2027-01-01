@@ -56,6 +56,7 @@ flat in float part;
 layout(location=0) out vec4 col;
 layout(location=1) out vec4 pick;
 uniform highp sampler2D paper;
+uniform vec2 pixelOrigin;
 uniform bool animated, exterior;
 float inkline(float d,float w){float f=max(fwidth(d)*.62,.0004);return 1.-smoothstep(w-f,w+f,abs(d));}
 float smoothMax(float a,float b,float w){
@@ -135,9 +136,10 @@ void main(){
   float warp=sin(uv.y*26.+uv.x*33.)*.00025+sin(uv.y*67.+uv.x*17.)*.00014;
   vec2 coords=vec2(uv.x+warp,uv.y);
   vec3 pen=texture(paper,coords*vec2(1.79*freq,.56)).rgb-.5;
-  float small=texture(paper,coords*vec2(3.43*freq,.89)+.237).r-.5;
+  vec3 fine=texture(paper,coords*vec2(3.43*freq,.89)+.237).rgb-.5;
+  float small=fine.r;
   float grain=texture(paper,coords.yx*vec2(.115,.88)).a-.5;
-  float stipple=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))-.5;
+  float stipple=fract(52.982*fract(dot(floor(gl_FragCoord.xy+pixelOrigin),vec2(.06711056,.00583715))))-.5;
   float tend=smoothstep(.11,.88,tex.w+pen.g*.58+pen.r*.34+small*.22+grain*.19);
   vec3 carmine=mix(vec3(.292,.064,.057),vec3(.895,.496,.446),pow(shade,1.42));
   carmine+=vec3(.057,.041,.021)*smoothstep(.925,1.,l);
@@ -145,13 +147,18 @@ void main(){
   if(paint.b>.45)carmine=mix(vec3(.165,.291,.43),vec3(.52,.69,.78),shade);
   vec3 silk=vec3(tone,tone*.942,tone*.886);
   vec3 color=mix(grey,mix(carmine,silk,tend),intensity);
-  float broad=pen.g*.155+pen.b*.099, micro=pen.r*.289+small*.146;
+  // Keep the coarse bundles visible in overview and resolve parallel
+  // filaments via anisotropic mip sampling as the camera moves closer.
+  float broad=pen.g*.17+pen.b*.107, micro=pen.r*.308+small*.198+fine.g*.077;
+  float ridge=clamp(.24+micro*4.+.55*broad,0.,1.);
+  float glint=pow(max(0.,dot(n,normalize(vec3(-.29,.43,.85)))),12.);
+  if(flesh)color+=intensity*glint*ridge*mix(vec3(.092,.066,.056),vec3(.11,.104,.09),tend);
   float hatch=(broad+micro)*(.34+intensity*.89+.21*(1.-shade))*(flesh?1.:.28);
   color+=vec3(hatch+stipple*.014);
   color=mix(color,vec3(.15,.077,.066),edge*.32);
   if(!flesh)color=mix(color,silk,.37);
   if(animated){
-    vec3 neutral=mix(vec3(.472,.382,.372),vec3(1.,.968,.931),pow(shade,1.04));
+    vec3 neutral=mix(vec3(.437,.324,.30),vec3(1.,.957,.91),pow(shade,1.01));
     if(i==452 || (i>=500&&i<=503))color=neutral-edge*(exterior?.072:.14);
     if(i>=504&&i<=507)color=neutral*vec3(1.,.909,.899)+.034;
     if(i==453)color=vec3(tone);
@@ -161,7 +168,9 @@ void main(){
     if(i==463)color=neutral*vec3(.933,.728,.708);
     if(i==465||i==466)color=neutral*vec3(.85,.742,.725);
     if(i==457||i==458||i==459||i>=468&&i<=470){
-      color=mix(vec3(.109,.088,.10),vec3(.432,.372,.352),shade*shade)+pen.r*.076;
+      float shine=pow(max(0.,dot(n,normalize(vec3(-.35,.47,.81)))),9.);
+      color=mix(vec3(.092,.073,.079),vec3(.414,.337,.314),shade*shade);
+      color+=vec3(.94,.83,.76)*(.08*pen.r+.054*small+.032*pen.g+shine*(.066+.062*pen.b));
       if(i==459||i==469)color*=.7;
       if(i==468)color*=1.14;
     }
@@ -250,15 +259,15 @@ void main(){
 }`;
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 function brush(){
- const size=512,a=new Uint8Array(size*size*4);
+ const size=1024,rowsY=512,a=new Uint8Array(size*rowsY*4);
  let seed=54733;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  for(let ch=0;ch<4;ch++){
   const rings=[174,74,37,8][ch];
   const stripes=Array.from({length:rings},()=>[rand(),rand(),rand(),rand(),rand()]);
   const rows=[7,4,3,6][ch];
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    let u=x/size,v=y/size;
+  for(let y=0;y<rowsY;y++)for(let x=0;x<size;x++){
+    let u=x/size,v=y/rowsY;
     const q=rings*u+.169*Math.sin((u*4+v*2)*6.283)+.11*Math.sin((u*13-v*4)*6.283);
     const j=Math.floor(q), t=q-j;
     const [r,b,k,h,f]=stripes[(j+rings)%rings],z=v*rows+k;
@@ -313,42 +322,83 @@ async function unpack(name){
  return new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
 }
 async function figure(){
- const [first,second]=await Promise.all(['figure.bin?v=4','detail.bin?v=4'].map(unpack));
+ const [first,second]=await Promise.all(['figure.bin?v=5','detail.bin?v=5'].map(unpack));
  const all=new Uint8Array(first.byteLength+second.byteLength);
  all.set(new Uint8Array(first));all.set(new Uint8Array(second),first.byteLength);
  return expandFigure(all.buffer)
 }
-// Neutral standing pose. Each rotation starts at the preceding joint's new
-// position. The same chain drives bones, muscles, skin and clothing.
+// Neutral anatomical pose. Each row represents rotation and offset in the
+// sagittal plane, in metres. Rows 21-23 carry the patellar mechanism.
 function standingPose(){
+ const rows=[
+  [0.999478769,-0.032282981,0.009989531,-0.057555842],
+  [0.999666055,-0.025841422,0.009727781,-0.051919165],
+  [0.999811826,-0.019398789,0.009502361,-0.046280917],
+  [0.999916076,-0.012955351,0.009313280,-0.040641334],
+  [0.999978801,-0.006511375,0.009160545,-0.035000649],
+  [0.999999998,-0.000067128,0.009044164,-0.029359098],
+  [0.999979666,0.006377121,0.008964140,-0.023716913],
+  [0.999917806,0.012821106,0.008920478,-0.018074330],
+  [0.999814421,0.019264558,0.008913179,-0.012431583],
+  [0.999669515,0.025707210,0.008942244,-0.006788906],
+  [0.999483094,0.032148795,0.009007670,-0.001146533],
+  [0.999255165,0.038589044,0.009109456,0.004495301],
+  [0.998985739,0.045027691,0.009247598,0.010136362],
+  [0.998674826,0.051464468,0.009422089,0.015776415],
+  [0.998674826,0.051464468,0.009422089,0.015776415],
+  [0.998855354,0.047832851,0.008298799,0.013553807],
+  [0.999022676,0.044200603,0.007181866,0.011330209],
+  [0.999176789,0.040567770,0.006071292,0.009105643],
+  [0.999317692,0.036934400,0.004967081,0.006880134],
+  [0.999445383,0.033300542,0.003869237,0.004653704],
+  [0.999559860,0.029666244,0.002777763,0.002426376],
+  [0.999450216,-0.033155178,0.001202697,-0.024136095],
+  [0.999203127,0.039913801,0.002811603,0.010105450],
+  [0.999559860,0.029666244,0.002459270,0.004938685],
+  [0.999559860,0.029666244,0.002777763,0.002426376],
+  [0.999559860,0.029666244,0.002777763,0.002426376],
+  [0.999718303,0.023734249,0.002216471,0.001947711],
+  [0.999841542,0.017801418,0.001658028,0.001465724],
+  [0.999929573,0.011867960,0.001102456,0.000980432],
+  [0.999982393,0.005934085,0.000549774,0.000491852],
+  [1.000000000,0.000000000,0.000000000,0.000000000],
+  [0.999478769,-0.032282981,0.009989531,-0.057555842],
+  [0.999643482,-0.026700364,0.010000178,-0.052439464],
+  [0.999777013,-0.021116914,0.010054882,-0.047323268],
+  [0.999879359,-0.015532806,0.010153640,-0.042207500],
+  [0.999950515,-0.009948213,0.010296450,-0.037092407],
+  [0.999990481,-0.004363309,0.010483308,-0.031978235],
+  [0.999478769,-0.032282981,0.009989531,-0.057555842],
+  [0.999709193,-0.024114939,0.010219908,-0.046788621],
+  [0.999872866,-0.015945287,0.010538259,-0.036023642],
+  [0.999969778,-0.007774570,0.010944562,-0.025261623],
+  [0.999999921,0.000396666,0.011438790,-0.014503284],
+  [0.999963295,0.008567875,0.012020910,-0.003749342],
+  [0.999859901,0.016738512,0.012690884,0.006999484],
+  [0.999689747,0.024908032,0.013448667,0.017742477],
+  [0.999452843,0.033075889,0.014294208,0.028478919],
+  [0.999149206,0.041241537,0.015227450,0.039208094],
+  [0.998778855,0.049404431,0.016248332,0.049929284],
+  [0.998341817,0.057564027,0.017356784,0.060641775],
+  [0.998341817,0.057564027,0.017356784,0.060641775],
+  [0.999765819,0.021640393,0.011774367,0.021953841],
+  [0.999897589,-0.014311211,0.007586236,-0.016909755],
+  [0.998736957,-0.050244318,0.004797803,-0.055898782],
+  [0.996285421,-0.086112483,0.003412674,-0.094962845],
+  [0.992546152,-0.121869343,0.003432637,-0.134051452],
+  [0.992546152,-0.121869343,0.003432637,-0.134051452],
+  [0.982720647,-0.185094923,0.010533939,-0.189509840],
+  [0.968871869,-0.247562721,0.021167364,-0.244400563],
+  [0.951056516,-0.309016994,0.035289379,-0.298498899],
+ ];
  const pose=new Float32Array(118*12);
- const H=[.292,.135,.046],K=[.209,-1.052,-.157],A=[.186,-2.266,-.28],
-       N=[0,1.76,-.132],S=[.435,1.471,-.198],E=[.606,.759,-.341],W=[.848,.129,-.071];
- const shin=-1.7,thigh=-2.95,trunk=1.85,upper=-3.3,forearm=7,palm=18;
- function turn(v,angle){
-   const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
-   return [v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]
- }
- function along(p,base,target,angle){
-   return turn(p.map((x,i)=>x-base[i]),angle).map((x,i)=>x+target[i])
- }
- const k=along(K,A,A,shin),h=along(H,K,k,thigh),n=along(N,H,h,trunk);
- const s=along(S,H,h,trunk),e=along(E,S,s,upper),w=along(W,E,e,forearm);
- function arc(start,end,from,to,base,target){
-   for(let j=start;j<=end;j++){
-     const angle=from+(to-from)*(j-start)/(end-start);
-     const [,c,s]=turn([0,1,0],angle);
-     const [,dy,dz]=along([0,-2.518,0],base,target,angle);
-     const settle=(j>=31 && j<=36) ? .042*(j-31)/5 : 0;
-     const transform=[1,0,0,0,0,c,-s,(dy+2.518)*.33,0,s,c,(dz-settle)*.33];
-     pose.set(transform,12*j);pose.set(transform,12*(j+59))
-   }
- }
- arc(0,13,trunk,thigh,H,h);arc(14,24,thigh,shin,K,k);arc(25,30,shin,0,A,A);
- arc(31,36,trunk,.25,N,n);arc(37,48,trunk,upper,S,s);
- arc(49,54,upper,forearm,E,e);arc(55,58,forearm,palm,W,w);
+ rows.forEach(([c,b,ty,tz],j)=>{
+   const mat=[1,0,0,0,0,c,b,ty,0,-b,c,tz];
+   pose.set(mat,12*j);pose.set(mat,12*(j+59))
+ });
  return pose
 }
+
 export class Plate{
  constructor(canvas){
   this.canvas=canvas; this.models={};this.x=0;this.y=0;this.zoom=1;this.yaw=-126;this.tilt=5;this.t=1.79;
@@ -371,7 +421,7 @@ export class Plate{
   this.base=program(vertex,fragment);this.lines=program(screen,ink);this.aa=program(screen,resolve);this.after=gl.createFramebuffer();
   this.palette=this.tex(gl.RGBA8,2048,1,gl.RGBA,gl.UNSIGNED_BYTE);
   this.bones=this.tex(gl.RGBA32F,3,118,gl.RGBA,gl.FLOAT);
-  this.brush=this.tex(gl.RGBA8,512,512,gl.RGBA,gl.UNSIGNED_BYTE,brush(),true);
+  this.brush=this.tex(gl.RGBA8,1024,512,gl.RGBA,gl.UNSIGNED_BYTE,brush(),true);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   const ext=gl.getExtension('EXT_texture_filter_anisotropic');
@@ -446,11 +496,14 @@ export class Plate{
   }
   g.bindTexture(g.TEXTURE_2D,this.palette);g.texSubImage2D(g.TEXTURE_2D,0,0,0,2048,1,g.RGBA,g.UNSIGNED_BYTE,this.colors);this.invalidate()
  }
- resize(){
+ resize(tile){
   let g=this.g,c=this.canvas,box=c.getBoundingClientRect();if(!box.width||!box.height)return false;
-  let d=Math.min(devicePixelRatio||1.5,3,Math.sqrt(1760000/(box.width*box.height)));d=Math.max(.65,d);
-  if(devicePixelRatio<=1.2)d=Math.min(2,Math.sqrt(1760000/(box.width*box.height)));
+  const moving=this.playing||this.dragging;
+  const budget=moving?1550000:2850000;
+  let d=Math.min((devicePixelRatio||1.5)*(moving?1:1.16),moving?2.7:3.5,Math.sqrt(budget/(box.width*box.height)));d=Math.max(.65,d);
+  if(devicePixelRatio<=1.2)d=Math.min(2,Math.sqrt(budget/(box.width*box.height)));
   let w=Math.max(2,Math.round(box.width*d)),h=Math.max(2,Math.round(box.height*d));this.dpr=d;
+  if(tile){w=1144;h=1344;this.dpr=3.5}
   if(this.w===w&&this.h===h)return true;
   this.w=c.width=w;this.h=c.height=h;
   if(this.targets){ for(let t of this.targets)g.deleteTexture(t);g.deleteTexture(this.strokes) }
@@ -478,11 +531,13 @@ export class Plate{
    return {center:low.map((x,k)=>(x+high[k])/2),extent:high.map((x,k)=>x-low[k])}
  }
  invalidate(){if(!this.raf)this.raf=requestAnimationFrame(()=>{this.raf=0;this.draw()})}
- draw(){
-  if(!this.shown?.length||this.shown[0].live&&!this.shown[0].active||!this.resize())return;
+ draw(tile=null){
+  if(this.exporting&&!tile)return;
+  if(!this.shown?.length||this.shown[0].live&&!this.shown[0].active||!this.resize(tile))return;
   const g=this.g,{w,h}=this,live=this.shown[0].live;
   const a=this.yaw*Math.PI/180,b=this.tilt*Math.PI/180,c=Math.cos(a),s=Math.sin(a),d=Math.cos(b),l=Math.sin(b);
   const basis=[c,-s*l,s*d,0,d,l,-s,-c*l,c*d];
+  const aspect=tile?3840/2160:h/w;
   let ctr=[0,.85,0],height=1.84;
   if(live){
     let f=clamp(this.t*30,0,114),first=Math.min(113,Math.floor(f)),mix=f-first;
@@ -500,16 +555,20 @@ export class Plate{
     }
     const midX=(mnx+mxx)/2,midY=(mny+mxy)/2;
     ctr=[midX*c-midY*s*l,midY*d,-midX*s-midY*c*l];
-    height=Math.max((mxy-mny)*1.066,(mxx-mnx)*h/w*1.14,1.16)
+    height=Math.max((mxy-mny)*1.066,(mxx-mnx)*aspect*1.14,1.16)
   }
   if(this.focus){
     const obj=this.focus.ids?this.bounds(this.focus.ids):this.focus;
     const [ex,ey,ez]=obj.extent;
     ctr=obj.center.slice();
-    height=Math.max(.024,ey*1.48,Math.hypot(ex,ez)*h/w*1.35,Math.hypot(ex,ez)*.92);
+    height=Math.max(.024,ey*1.48,Math.hypot(ex,ez)*aspect*1.35,Math.hypot(ex,ez)*.92);
   }
   height/=this.zoom;
-  const ox=this.x*height*w/h,oy=this.y*height;
+  // Off-axis orthographic frusta. Each tile has 32 px of overlap for
+  // the depth, ambient occlusion, ink and antialiasing passes.
+  const ox=this.x*height/aspect-(tile?(tile.x+540-1080)*height/3840:0);
+  const oy=this.y*height+(tile?(1920-tile.y-640)*height/3840:0);
+  if(tile)height*=h/3840;
   ctr[0]+=-ox*c-oy*s*l;ctr[1]+=oy*d;ctr[2]+=ox*s-oy*c*l;
   this.view={basis,ctr,height};
   const blend=live&&!this.isolated?.length?this.cover:0;
@@ -522,6 +581,7 @@ export class Plate{
   g.enable(g.DEPTH_TEST);g.disable(g.CULL_FACE);g.useProgram(p);
   const tex=(name,i,x)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,x);g.uniform1i(u[name],i)};
   tex('bones',0,this.bones);tex('table',1,this.palette);tex('paper',2,this.brush);
+  g.uniform2f(u.pixelOrigin,tile?tile.x-32:0,tile?3840-tile.y-1280-32:0);
   g.uniform1f(u.flex,live?this.flex:0);g.uniform1i(u.exterior,0);
   g.uniformMatrix3fv(u.basis,false,basis);g.uniform3fv(u.center,ctr);g.uniform2f(u.scale,2*h/w/height,2/height);
   if(refresh){this.frameKey=key;this.renderedInside=false;this.renderedOutside=false}
@@ -558,7 +618,7 @@ export class Plate{
   }
   g.disable(g.DEPTH_TEST);g.bindFramebuffer(g.FRAMEBUFFER,null);({p,u}=this.aa);g.useProgram(p);
   tex('source',0,this.strokes);tex('outerView',1,this.targets[0]);g.uniform1f(u.blendSkin,blend);
-  g.drawArrays(g.TRIANGLES,0,3);this.onDraw(this)
+  g.drawArrays(g.TRIANGLES,0,3);if(!tile)this.onDraw(this)
  }
  pick(x,y){
   const g=this.g,rect=this.canvas.getBoundingClientRect(),data=new Uint8Array(4);
