@@ -110,5 +110,14 @@ console.log('Verified public atlas, bytes:',body.length);
 console.log('Mini App available at ' + url);
 if (!cloud('run','tasks/setup').includes('< menu-ready')) throw new Error('Bot setup incomplete');
 if (!cloud('run','tasks/avatar',avatar).includes('< portrait-ready')) throw new Error('Portrait setup failed');
-const menu = cloud('run','tasks/setup','{check:true}');
-console.log(menu.includes('< menu-confirmed') ? 'Menu and profile confirmed.' : 'Use the private chat launch button in /start.');
+// The Bot API can return the previous menu briefly after a successful update.
+for (const delay of [0, 2500, 5000, 10000]) {
+  if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+  const menu = cloud('run','tasks/setup','{check:true}');
+  if (menu.includes('< menu-confirmed')) {
+    console.log('Menu and profile confirmed.');
+    break;
+  }
+  console.log(menu);
+  if (delay === 10000) throw new Error('Persistent menu not confirmed. Open the app with /start.');
+}

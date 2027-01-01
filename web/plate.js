@@ -1,5 +1,5 @@
 /* Atlas • anatomical illustration renderer. All lengths are in metres.
-   Mesh attribution and adaptation information in credits.html. */
+   Mesh attribution and adaptation information in the application's credits panel. */
 const vertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 point;
