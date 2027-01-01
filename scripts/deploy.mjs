@@ -5,9 +5,17 @@ if (!token || !/^app\d+:[\w-]+$/.test(token)) throw new Error('Missing or invali
 process.env.TGCLOUD_TOKEN = token;
 
 function cloud(...args) {
+  return attempt(2, args);
+}
+function attempt(retries,args) {
   const res = spawnSync('node_modules/.bin/tgcloud', args, {encoding:'utf8', timeout:90000});
   const out = (res.stdout + '\n' + res.stderr).replace(/app\d+:[\w-]+/g,'[redacted]').replace(/https?:\/\/[^\s]+/g,'[url]');
   if (res.status !== 0) {
+    const slow = out.match(/retry after (\d+)/i);
+    if (slow && retries > 0 && +slow[1] < 30) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,(Number(slow[1])+1)*1000);
+      return attempt(retries-1,args);
+    }
     console.error(out.slice(-1700));
     throw new Error('Telegram CLI failed at ' + args[0]);
   }
@@ -33,7 +41,8 @@ if (!cloud('run','tasks/identity').includes('< verified-calory')) throw new Erro
 console.log('Confirmed @Calory_test_bot.');
 cloud('fetch');
 console.log(cloud('push'));
-const wh = cloud('webhook','sync');
+let wh = cloud('webhook');
+if (!wh.includes('in sync with your deployed handlers')) wh = cloud('webhook','sync');
 if (!wh.includes('in sync with your deployed handlers')) throw new Error('Check webhook sync');
 console.log('Webhook synced.');
 if (!cloud('run','tasks/setup').includes('< menu-ready')) throw new Error('Bot setup incomplete');
@@ -43,7 +52,12 @@ if (!smoke.includes('endings') || !smoke.includes('prices')) throw new Error('Pr
 console.log('Serverless profile is ready.');
 for(let retry=0;retry<5;retry++){
   const result = await fetch(url,{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.text():'').catch(()=>'');
-  if (result.includes('id="ball"')) {console.log('Mini App available.');process.exit(0);}
+  if (result.includes('id="ball"')) {
+    console.log('Mini App available.');
+    if (!cloud('run','tasks/avatar').includes('< portrait-ready')) throw new Error('Portrait setup failed');
+    console.log('Bot portrait ready.');
+    process.exit(0);
+  }
   await new Promise(resolve=>setTimeout(resolve,2000));
 }
 throw new Error('Check public Mini App.');
