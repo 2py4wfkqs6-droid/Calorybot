@@ -1,3 +1,4 @@
+import './check-figure.mjs';
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -10,12 +11,16 @@ function cloud(...args) {
   return attempt(2, args);
 }
 function attempt(retries,args) {
-  const res = spawnSync('node_modules/.bin/tgcloud', args, {encoding:'utf8', timeout:90000});
+  const res = spawnSync('node_modules/.bin/tgcloud', args, {encoding:'utf8', timeout:args[0]==="push"?175000:90000});
   const out = (res.stdout + '\n' + res.stderr).replaceAll(token,'[redacted]').replace(/app\d+:[\w-]+/g,'[redacted]').replace(/https?:\/\/[^\s]+/g,'[url]');
   if (res.status !== 0) {
     const slow = out.match(/retry after (\d+)/i);
     if (slow && retries > 0 && +slow[1] < 30) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,(Number(slow[1])+1)*1000);
+      return attempt(retries-1,args);
+    }
+    if (/HTTP 50[0234]\b/.test(out) && retries > 0 && args[0] !== 'push') {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,3500);
       return attempt(retries-1,args);
     }
     console.error(out.replace(/[A-Za-z0-9+\/]{150,}/g,'[file]').slice(-1700));
@@ -24,8 +29,9 @@ function attempt(retries,args) {
   return out;
 }
 const url = 'https://' + token.split(':')[0] + '.tgcloud.ai/';
-const edition = 'data-edition="figure-02"';
+const edition = 'data-edition="figure-03"';
 const body = readFileSync('web/figure.bin');
+const detail = readFileSync('web/detail.bin');
 const image = readFileSync('scripts/avatar.jpg');
 const avatar = JSON.stringify({
   photo: image.toString('base64'), length: image.length,
@@ -86,9 +92,11 @@ async function verifyPublicApp() {
   const request = path => fetch(url + path, { signal: AbortSignal.timeout(14000), cache: 'no-store' });
   const page = await request('');
   if (!page.ok || !(await page.text()).includes(edition)) throw new Error('Atlas page not current');
-  const model = await request('figure.bin');
-  if (!model.ok || !Buffer.from(await model.arrayBuffer()).equals(body))
-    throw new Error('Public model differs from build');
+  await Promise.all([['figure.bin',body],['detail.bin',detail]].map(async ([name,expected]) => {
+    const model = await request(name + '?v=3');
+    if (!model.ok || !Buffer.from(await model.arrayBuffer()).equals(expected))
+      throw new Error('Public model differs from build at ' + name);
+  }));
   const removed = await request('game.js');
   if (removed.ok) {
     const text = await removed.text();
@@ -107,7 +115,7 @@ for (let retry = 0; ; retry++) {
     await new Promise(resolve => setTimeout(resolve, 2000));
   }
 }
-console.log('Verified public atlas, bytes:',body.length);
+console.log('Verified public atlas, bytes:',body.length+detail.length);
 console.log('Mini App available at ' + url);
 if (!cloud('run','tasks/setup').includes('< menu-ready')) throw new Error('Bot setup incomplete');
 if (!cloud('run','tasks/avatar',avatar).includes('< portrait-ready')) throw new Error('Portrait setup failed');
