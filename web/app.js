@@ -18,10 +18,10 @@ function initTelegram(){
     if(a.isVersionAtLeast?.('7.7'))a.disableVerticalSwipes?.();
     a.BackButton?.onClick(back);backState()}catch{}
 }
-if(tg())initTelegram();else window.addEventListener('load',initTelegram,{once:true});
 function backState(){const b=tg()?.BackButton;if(!b)return;try{if(dialog.open||map||wide()||selected)b.show();else b.hide()}catch{}}
 function back(){if(dialog.open)dialog.close();else if(wide())wideView(false);else if(selected)reset();else if(map)mode(false)}
 const wide=()=>document.body.classList.contains('wide');
+if(tg())initTelegram();else window.addEventListener('load',initTelegram,{once:true});
 function wideView(on){
  document.body.classList.toggle('wide',on);$('expand').innerHTML=icon(on?'close':'max');
  $('expand').setAttribute('aria-label',on?'Свернуть':'На весь экран');backState();pl?.invalidate()
@@ -105,7 +105,12 @@ function bestAngle(raw){
 }
 function selectBody(items,sideCell,focus=false,group=null){
  const it=items[0],name=it.ru;
- if(fallback||!ready)return articleSheet(it);
+ if(fallback||!ready){
+   if(!group)return articleSheet(it);
+   $('results').innerHTML='<p>'+esc(group.description)+'</p>'+items.map(m=>
+     '<h3>'+esc(m.ru)+'</h3><small>'+esc(m.la)+'</small><p>'+esc(m.text)+'</p>').join('');
+   showDialog(group.title);return
+ }
  const cells=sideCell!=null?[sideCell]:items.flatMap(q=>q.cells);
  const ids=cells.map(i=>i+1).filter(id=>pl.models.body.ranges[id]);
  if(!ids.length)return articleSheet(it);
@@ -282,7 +287,8 @@ function renderPage(next){
    '<p class="note" id="legend"></p>'+[['primary','Основная работа'],['secondary','Помощь движению'],['support','Стабилизация']].map(([key,label])=>'<h3>'+label+'</h3>'+ex.anatomy.map((group,i)=>group.role===key?row(group.title,group.description,'data-group="'+i+'"'):'').join('')).join('');
   const showLegend=()=>{qa('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===highlight)));
    $('legend').textContent=highlight==='roles'?'Красный — основная работа, розовый — помощь, синий — стабилизация. Цвет показывает роль в движении.':highlight==='main'?'На модели выделены мышцы, которые помогают разогнуть бёдра и колени. Нажми на название, чтобы рассмотреть их отдельно.':'Все ткани видны без подсветки, включая мышцы лица и подвздошно-большеберцовый тракт.'};
-  showLegend();
+  if(fallback)$('legend').textContent='Выбери название, чтобы прочитать о каждой мышце и её роли в приседании.';
+  else showLegend();
   qa('[data-color]').forEach(b=>b.onclick=()=>{highlight=b.dataset.color;layer='muscles';reset();showLegend();go()});
   qa('[data-group],[data-detail]').forEach(b=>b.onclick=()=>{
     let group=ex.anatomy[+(b.dataset.group??b.dataset.detail)];
@@ -306,7 +312,7 @@ $('about').onclick=()=>{
  showDialog('О моделях и источниках')
 };
 function useFilm(){
- pause();fallback=true;ready=true;map=false;deselect();busy('');wideView(false);
+ pause();++aToken;fallback=true;ready=true;map=false;deselect();busy('');wideView(false);
  canvas.hidden=true;$('poster').hidden=true;film.hidden=false;film.loop=true;film.src='squat.mp4';
  film.onloadedmetadata=()=>{film.currentTime=t};
  film.onerror=()=>{film.hidden=true;$('poster').hidden=false;busy('Видео не загрузилось. Проверь интернет.');$('play').disabled=true};
