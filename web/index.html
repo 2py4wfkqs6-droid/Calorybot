@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#180e20">
+  <title>После бала</title>
+  <link rel="preload" href="palace.webp" as="image">
+  <link rel="preload" href="mira.webp" as="image">
+  <link rel="stylesheet" href="game.css">
+  <script defer src="https://telegram.org/js/telegram-web-app.js?65"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+<main id="ball" data-page="loading">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <symbol id="hanger" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 4.5 2.6C12.3 10.2 12 11 12 12L2.7 17.5A1.35 1.35 0 0 0 3.4 20h17.2a1.35 1.35 0 0 0 .7-2.5L12 12"/></symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M15.5 4 7 12l8.5 8"/></symbol>
+      <symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1.2Q17 3 22 5v15q-5-2-10 1-5-3-10-1ZM12 6.2V21"/></symbol>
+      <symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C11 9 10 11 1 12c9 1 10 3 11 12 1-9 2-11 11-12C14 11 13 9 12 0Z"/></symbol>
+      <symbol id="crown" viewBox="0 0 40 28"><path d="m3 8 5 13h24l5-13-10 7-7-12-7 12ZM9 25h22M20 11v5"/></symbol>
+    </defs>
+  </svg>
+  <div id="scenery"><canvas id="background" width="500" height="1024"></canvas></div>
+  <canvas id="hero" width="580" height="1024" aria-label="Мира"></canvas>
+  <div id="tint"></div>
+  <header id="top"></header>
+  <div id="bottom"><div class="ornament">✦</div><h1>После бала</h1><p class="loading">Открываем зал…</p></div>
+  <div id="toast" role="status"></div>
+</main>
+</body>
+</html>

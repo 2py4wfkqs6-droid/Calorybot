@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from 'node:child_process';
 const token = process.env.TGCLOUD_TOKEN?.trim();
 if (!token || !/^app\d+:[\w-]+$/.test(token)) throw new Error('Missing or invalid TGCLOUD_TOKEN. Use the Serverless CLI Access token for @Calory_test_bot.');
@@ -12,5 +13,37 @@ function cloud(...args) {
   }
   return out;
 }
+const url = 'https://' + token.split(':')[0] + '.tgcloud.ai/';
+const story = JSON.parse(readFileSync('web/pilot.json','utf8'));
+const nodes = Object.keys(story);
+const visited = new Set();
+function visit(id) {
+  if (!nodes.includes(id)) throw new Error('Missing story scene: ' + id);
+  if (visited.has(id)) return;
+  visited.add(id);
+  const target = story[id][3];
+  if (Array.isArray(target)) target.forEach(([,dest])=>visit(dest));
+  else if (target !== null) visit(target);
+}
+visit('start');
+if (visited.size !== nodes.length) throw new Error('Unreachable story scene');
+writeFileSync('tgcloud/lib/config.js','export const url = '+JSON.stringify(url)+';\nexport const sales = false;\n');
+writeFileSync('tgcloud/lib/story.js','export const nodes = '+JSON.stringify(nodes)+';\n');
 if (!cloud('run','tasks/identity').includes('< verified-calory')) throw new Error('Bot identity not confirmed. No upload.');
 console.log('Confirmed @Calory_test_bot.');
+cloud('fetch');
+console.log(cloud('push'));
+const wh = cloud('webhook','sync');
+if (!wh.includes('in sync with your deployed handlers')) throw new Error('Check webhook sync');
+console.log('Webhook synced.');
+if (!cloud('run','tasks/setup').includes('< menu-ready')) throw new Error('Bot setup incomplete');
+console.log('Telegram confirmed menu button. ' + url);
+const smoke = cloud('run','endpoints/game','{action:"load"}','--ctx','{initData:{user:{id:1}}}');
+if (!smoke.includes('endings') || !smoke.includes('prices')) throw new Error('Profile endpoint not ready');
+console.log('Serverless profile is ready.');
+for(let retry=0;retry<5;retry++){
+  const result = await fetch(url,{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.text():'').catch(()=>'');
+  if (result.includes('id="ball"')) {console.log('Mini App available.');process.exit(0);}
+  await new Promise(resolve=>setTimeout(resolve,2000));
+}
+throw new Error('Check public Mini App.');
