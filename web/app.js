@@ -1,3 +1,5 @@
+import {surface} from './surface.js';
+import {captions} from './labels.js';
 import {Plate} from './plate.js';
 const $=id=>document.getElementById(id);
 const qa=(s,e=document)=>Array.from(e.querySelectorAll(s));
@@ -8,9 +10,11 @@ const j=async url=>{const r=await fetch(url);if(!r.ok)throw Error(url);return r.
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const go=()=>!wide()&&$('toolbar').scrollIntoView({block:'start',behavior:reduced?'instant':'smooth'});
 const typeName={muscle:'Мышца',tendon:'Сухожилие',ligament:'Связка',cartilage:'Хрящ',bone:'Кость',tooth:'Зуб'};
-let ex,db,atlas,byBase={},byCell={},byId={},links={},entries=[],pl,ready=false,fallback=false;
+let reference={},ex,db,atlas,byBase={},byCell={},byId={},links={},entries=[],pl,ready=false,fallback=false;
 let contextBones=false;
-let map=false,layer='muscles',page='steps',selected=null,isolated=false,highlight='main',angle=-126;
+let map=false,layer='muscles',page='steps',selected=null,isolated=false,highlight='main',angle=-120;
+let study=true,deep=false,labeled=true,section=null;
+const studyAngle=()=>study?0:angle;
 let t=1.8,speed=1,playing=false,last=0,raf=0,step=-1,aToken=0,turnRAF=0;
 const dialog=$('dialog'),film=$('film'),tg=()=>window.Telegram?.WebApp;
 function initTelegram(){
@@ -18,8 +22,8 @@ function initTelegram(){
     if(a.isVersionAtLeast?.('7.7'))a.disableVerticalSwipes?.();
     a.BackButton?.onClick(back);backState()}catch{}
 }
-function backState(){const b=tg()?.BackButton;if(!b)return;try{if(dialog.open||map||wide()||selected)b.show();else b.hide()}catch{}}
-function back(){if(dialog.open)dialog.close();else if(wide())wideView(false);else if(selected)reset();else if(map)mode(false)}
+function backState(){const b=tg()?.BackButton;if(!b)return;try{if(dialog.open||map||wide()||selected||!study||section)b.show();else b.hide()}catch{}}
+function back(){if(dialog.open)dialog.close();else if(wide())wideView(false);else if(selected||section)reset();else if(map)mode(false);else if(!study)changeView(true)}
 const wide=()=>document.body.classList.contains('wide');
 if(tg())initTelegram();else window.addEventListener('load',initTelegram,{once:true});
 function wideView(on){
@@ -28,44 +32,31 @@ function wideView(on){
 }
 $('expand').onclick=()=>wideView(!wide());
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open)back()});
-function camera(yaw=map?8:angle,tilt=map?0:5,zoom=1){
+function camera(yaw=map?0:studyAngle(),tilt=map||study?0:4,zoom=1){
  if(!pl)return;cancelAnimationFrame(turnRAF);Object.assign(pl,{yaw,tilt,zoom,x:0,y:0});pl.invalidate()
 }
 function rotate(a){
- if(!pl)return;cancelAnimationFrame(turnRAF);let d=(a-pl.yaw)%360;d=d>180?d-360:d< -180?d+360:d;
+ if(!pl||!ready||fallback)return;cancelAnimationFrame(turnRAF);let d=(a-pl.yaw)%360;d=d>180?d-360:d< -180?d+360:d;
  const start=performance.now(),from=pl.yaw;
  const move=now=>{const p=reduced?1:clamp((now-start)/335,0,1);pl.yaw=from+d*p*p*(3-2*p);pl.invalidate();if(p<1)turnRAF=requestAnimationFrame(move)};
  turnRAF=requestAnimationFrame(move)
 }
 function layers(){
  for(const b of qa('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===layer));
+ $('detail').hidden=map||layer==='skeleton'||fallback;
+ $('detail').setAttribute('aria-pressed',String(deep));
+ $('detail').setAttribute('aria-label',deep?'Вернуть внешний контур':'Открыть мышцы лица, кистей и стоп');
+ $('detail').querySelector('span').textContent=deep?'Контур':'Глубже';
+ $('caption').hidden=map||!study||fallback||!!selected||!!section;
  if(!pl||!ready||fallback)return;
+ pl.study=study&&!map;
  const active=new Set(selected?.ids||[]), bone=layer==='skeleton';
  if(map){
    pl.show(bone?['atlas-skeleton']:['atlas-skeleton','atlas-muscles']);
    pl.style(id=>{const it=byId[id];if(!it)return;let muscle=it.type==='muscle';return [active.has(id)?255:muscle&&!selected?34:0,muscle?255:60,0]});
  }else{
    pl.show(['body']);
-   const extra=selected&&[...active].some(id=>id-1>=404&&id-1<470||id-1>=489||[17,18,36,37,38].includes(id-1));
-   const primary=new Set(ex.primary),secondary=new Set(ex.secondary),hold=new Set(ex.support);
-   pl.style(i=>{
-    const id=i-1,it=byCell[id];if(!it)return;
-    const muscle=it.layer==='muscles',isBone=it.layer==='bones';
-    if(bone&&!isBone&&!['costal_cartilage','intervertebral_discs'].includes(it.id))return;
-    if(!bone&&!active.has(i)){
-     if((id===387||id===388)&&highlight!=='all')return;
-     if(id===480&&(extra||highlight==='all'))return;
-     if(!(extra||highlight==='all')&&(id>=420&&id<=469||id>=489||id>=404&&id<410))return;
-    }
-    let value=0,blue=0;
-    if(selected)value=active.has(i)?255:0;
-    else if(highlight!=='all'&&!bone){
-      if(primary.has(it.id))value=255;
-      else if(secondary.has(it.id))value=highlight==='roles'?148:(it.id==='rectus_femoris'?212:0);
-      else if(hold.has(it.id)&&highlight==='roles'){blue=255;value=168}
-    }
-    return [value,muscle?255:id===492?0:60,blue]
-   });
+   pl.style(surface(db,layer,selected,study,deep,highlight,ex));
  }
  let ids=selected?.ids;
  pl.isolated=isolated&&ids?.length?[...ids]:null;
@@ -74,17 +65,17 @@ function layers(){
    pl.isolated.push(...b.filter(i=>!ids.includes(i)));
  }
  $('board').classList.toggle('feather',!!pl.isolated&&contextBones);
- pl.focus=isolated&&ids?.length?(map?{center:selected.center.slice(),extent:selected.extent}:{ids}):null;
+ pl.focus=isolated&&ids?.length?(map?{center:selected.center.slice(),extent:selected.extent}:{ids}):section?.focus||null;
  $('guide').lastElementChild.textContent=isolated?'Поверни деталь или измени масштаб':(layer==='skeleton'?'Поверни модель или коснись кости':'Поверни модель или коснись мышцы');
 }
 function deselect(){
- selected=null;contextBones=false;isolated=false;$('pick').hidden=true;$('guide').hidden=false;backState()
+ section=null;qa('[data-region]').forEach(b=>b.setAttribute('aria-pressed','false'));selected=null;contextBones=false;isolated=false;$('pick').hidden=true;$('guide').hidden=false;backState()
 }
 function reset(){
  deselect();camera();layers()
 }
 function chooseLayer(newLayer){
- layer=newLayer;deselect();camera(map?pl.yaw:angle);layers()
+ layer=newLayer;deselect();camera(map||study?pl?.yaw:angle);layers()
 }
 qa('[data-layer]').forEach(b=>b.onclick=()=>chooseLayer(b.dataset.layer));
 qa('[data-angle]').forEach(b=>b.onclick=()=>rotate(+b.dataset.angle));
@@ -101,29 +92,41 @@ function pickup(){
  backState()
 }
 function bestAngle(raw){
- return (raw>=240&&raw<246||raw>=276&&raw<296||raw===385||raw===386)?(raw%2===0?-149:149):raw%2===0?-26:26
+ const back=[128,166,168,170,178,180,206,208,212,220,222,228,230,332,388,560,562,566];
+ return (raw%2?-1:1)*(back.includes(raw-raw%2)?154:24)
+}
+function groupNote(group){
+ const count=group.ids.filter(k=>!db.muscles[k]?.length).length;
+ if(count)return ' Показаны доступные части группы. Глубокие мышцы этой группы описаны в справочнике.';
+ if(group.ids.includes('trapezius_upper'))return ' Трапециевидная мышца показана целиком.';
+ return ''
 }
 function selectBody(items,sideCell,focus=false,group=null){
  const it=items[0],name=it.ru;
+ if(section&&focus)deselect();
  if(fallback||!ready){
    if(!group)return articleSheet(it);
    $('results').innerHTML='<p>'+esc(group.description)+'</p>'+items.map(m=>
      '<h3>'+esc(m.ru)+'</h3><small>'+esc(m.la)+'</small><p>'+esc(m.text)+'</p>').join('');
    showDialog(group.title);return
  }
- const cells=sideCell!=null?[sideCell]:items.flatMap(q=>q.cells);
+ const cells=sideCell!=null&&it.sides[0]?[sideCell]:group?[...new Set(group.ids.flatMap(k=>db.muscles[k]||[]))]:items.flatMap(q=>q.cells);
  const ids=cells.map(i=>i+1).filter(id=>pl.models.body.ranges[id]);
- if(!ids.length)return articleSheet(it);
+ if(!ids.length){
+   $('results').innerHTML=(group?'<p>'+esc(group.description)+'</p>':'')+'<p class="note">На этой модели нет отдельной поверхности для выделения.</p>'+items.map(m=>'<h3>'+esc(m.ru)+'</h3><small>'+esc(m.la)+'</small><p>'+esc(m.text)+'</p>').join('');
+   showDialog(group?.title||it.ru);return
+ }
+ if(cells.some(id=>db.hide.includes(id)||id===198||id===199))deep=true;
  pause();layer=it.layer==='bones'?'skeleton':'muscles';isolated=focus;contextBones=!!group;
  const side=it.sides[it.cells.indexOf(sideCell)];
- selected={ids,title:group?.title||name,subtitle:group?'Работа в приседании':[it.la,side==='left'?'слева':side==='right'?'справа':''].filter(Boolean).join(' · '),desc:group?.description||it.text};
+ selected={ids,title:group?.title||name,subtitle:group?'Работа в приседании':[it.la,side==='left'?'слева':side==='right'?'справа':''].filter(Boolean).join(' · '),desc:group?group.description+groupNote(group):it.text};
  if(focus)camera(bestAngle(cells[0]),3);
  pickup();layers()
 }
 const sides={l:'слева',r:'справа'};
 function chooseStatic(item,focus=false){
  if(!ready||fallback)return;
- const match=byBase[links[item.id]];
+ const match=reference[links[item.id]]||byBase[links[item.id]];
  layer=item.id<=650?'skeleton':'muscles';isolated=focus;contextBones=false;
  selected={title:item.ru,subtitle:[item.en,sides[item.side]].filter(Boolean).join(' · '),ids:[item.id],
  desc:match?.text||(typeName[item.type]+' · '+(item.min[1]>1.44?'Голова и шея':item.max[1]<.93?'Нижняя часть тела':'Верхняя часть тела')),
@@ -135,7 +138,7 @@ function pick(x,y){
  if(!ready||!pl)return;const id=pl.pick(x,y);if(!id){if(selected)reset();return}
  if(isolated)return;
  if(map){if(byId[id])chooseStatic(byId[id])}
- else if(id===481){highlight='all';layers();$('guide').lastElementChild.textContent='Мышцы лица открыты. Коснись нужной области.'}
+ else if(id>=453&&id<=461||id>=501&&id<=504){deep=true;layers();$('guide').lastElementChild.textContent='Внешний слой снят. Коснись нужной структуры.'}
  else if(byCell[id-1])selectBody([byCell[id-1]],id-1)
 }
 const pts=new Map();let start=null,dist=0,moved=false,mid;
@@ -197,29 +200,64 @@ $('line').oninput=e=>seek(e.target.value/100);
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;film.playbackRate=speed;$('speed').textContent=String(speed).replace('.',',')+'×'};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function busy(txt){
- $('progress').textContent=txt;$('progress').hidden=!txt;
- $('play').disabled=!ready;$('lookup').disabled=!ready;
+ if(txt)$('callouts').replaceChildren();$('progress').textContent=txt;$('progress').hidden=!txt;
+ for(const id of ['exercise','still','switch','detail'])$(id).disabled=!ready; $('play').disabled=!ready;$('lookup').disabled=!ready;
 }
 async function mode(next){
  if(!db||!ex||!pl||fallback||!ready)return;
- pause();deselect();wideView(false);const key=++aToken;
+ pause();deselect();layers();wideView(false);const key=++aToken;
  if(next){
   ready=false;busy('Загружаем слои атласа…');
   try{
    const [index,relations,sk,mu]=await Promise.all([atlas||j('atlas.json'),j('links.json'),pl.load('atlas-skeleton'),pl.load('atlas-muscles')]);
    if(aToken!==key)return;
-   atlas=index;links=relations;entries=atlas.skeleton.concat(atlas.muscles);
+   atlas=index;links=relations.links;reference=relations.articles;entries=atlas.skeleton.concat(atlas.muscles);
    byId=Object.fromEntries(entries.map(i=>[i.id,i]));
    for(const [m,items] of [[sk,atlas.skeleton],[mu,atlas.muscles]])for(const it of items)m.ranges[it.id]=[it.start,it.count];
   }catch(e){console.warn(e);ready=true;busy('Атлас не загрузился. Повтори попытку.');return}
  }
  map=next;ready=true;busy('');layer='muscles';document.body.classList.toggle('map',map);
- $('heading').innerHTML=map?'<h1>Анатомия</h1><p>Мышцы и скелет</p>':'<h1>Приседания</h1><p>С собственным весом</p>';
- $('switch').innerHTML=map?icon('left')+'К приседаниям':icon('book')+'Анатомия';
- $('learn').hidden=$('player').hidden=map;$('explore').hidden=$('bodytools').hidden=!map;
+ configure();
  $('parts').textContent='Все структуры'+(entries.length?' · '+entries.length:'');
  camera();layers();backState();window.scrollTo(0,0)
 }
+const zones=[
+ ['Голова',0,[0,1.538,-.003],.42],['Плечи',-18,[0,1.302,-.003],.556],['Спина',180,[0,1.201,-.033],.649],
+ ['Руки',29,[.249,1.081,-.051],.667],['Таз',160,[0,.868,0],.48],['Бёдра',22,[0,.687,0],.636],
+ ['Голени',162,[0,.294,-.067],.58],['Стопы',38,[0,.069,-.024],.36]
+];
+$('regions').innerHTML=zones.map(([title],i)=>'<button data-region="'+i+'" aria-pressed="false">'+esc(title)+'</button>').join('');
+for(const button of qa('[data-region]'))button.onclick=()=>{
+ if(!ready||fallback||map||!study)return;
+ if(button.getAttribute('aria-pressed')==='true'){reset();go();return}
+ deselect();
+ const [title,yaw,center,extent]=zones[+button.dataset.region];
+ section={focus:{center,extent:[extent*.57,extent*.65,extent*.26]}};
+ button.setAttribute('aria-pressed','true');camera(yaw,title==='Стопы'?18:0);layers();backState();go()
+};
+function configure(){
+ $('switch').innerHTML=map?icon('left')+'Назад':icon('book')+'Атлас';
+ $('heading').hidden=!map&&!fallback;
+ $('heading').innerHTML=map?'<h1>Подробный атлас</h1><p>Мужская модель · Z-Anatomy</p>':'<h1>Приседания</h1><p>С собственным весом</p>';
+ $('view').hidden=map||fallback;
+ $('still').setAttribute('aria-pressed',String(study));
+ $('exercise').setAttribute('aria-pressed',String(!study));
+ $('tour').hidden=!study||map||fallback;
+ $('learn').hidden=$('player').hidden=map||study;
+ $('bodytools').hidden=!map&&!study;
+ $('explore').hidden=!map;
+ document.body.classList.toggle('study',!map&&study);
+}
+function changeView(next){
+ if(!ready||fallback||map)return;
+ pause();deselect();study=next;layer='muscles';deep=false;highlight='main';
+ configure();camera();layers();backState();window.scrollTo(0,0);
+ if(!next){seek(1.86);renderPage('steps')}
+}
+$('still').onclick=()=>changeView(true);
+$('exercise').onclick=()=>changeView(false);
+$('detail').onclick=()=>{if(!ready||fallback)return;deep=!deep;if(selected)deselect();layers()};
+$('caption').onclick=()=>{labeled=!labeled;$('caption').setAttribute('aria-pressed',String(labeled));pl?.invalidate()};
 $('switch').onclick=()=>mode(!map);
 function showDialog(title,showSearch=false){
  pause();$('sheetTitle').textContent=title;$('searchbar').hidden=!showSearch;$('results').scrollTop=0;
@@ -250,8 +288,8 @@ function list(){
  for(const a of (map?entries:db.items)){
    const cat=map?(a.type==='bone'?'bones':a.type==='muscle'?'muscles':'other'):a.layer;
    if(filter!=='all'&&filter!==(cat==='bones'||cat==='muscles'?cat:'other'))continue;
-   if(!map&&(a.mode==='lite'||a.layer==='shell'&&a.id==='head'))continue;
-   const it=map?byBase[links[a.id]]:a;
+   if(!map&&(a.mode==='lite'||a.layer==='shell'))continue;
+   const it=map?reference[links[a.id]]||byBase[links[a.id]]:a;
    const name=norm([a.ru,a.en,it?.la,...(it?.aliases||[]),map?sides[a.side]:''].join(' '));
    if(!q.every(w=>name.includes(w)))continue;
    let extra=!map&&(!a.cells.length||fallback);
@@ -286,7 +324,7 @@ function renderPage(next){
    (fallback?'':'<div class="seg" id="roles"><button data-color="main">Основные</button><button data-color="roles">Все роли</button><button data-color="all">Без цвета</button></div>')+
    '<p class="note" id="legend"></p>'+[['primary','Основная работа'],['secondary','Помощь движению'],['support','Стабилизация']].map(([key,label])=>'<h3>'+label+'</h3>'+ex.anatomy.map((group,i)=>group.role===key?row(group.title,group.description,'data-group="'+i+'"'):'').join('')).join('');
   const showLegend=()=>{qa('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===highlight)));
-   $('legend').textContent=highlight==='roles'?'Красный — основная работа, розовый — помощь, синий — стабилизация. Цвет показывает роль в движении.':highlight==='main'?'На модели выделены мышцы, которые помогают разогнуть бёдра и колени. Нажми на название, чтобы рассмотреть их отдельно.':'Все ткани видны без подсветки, включая мышцы лица и подвздошно-большеберцовый тракт.'};
+   $('legend').textContent=highlight==='roles'?'Красный — основная работа, розовый — помощь, синий — стабилизация. Цвет показывает роль в движении.':highlight==='main'?'На модели выделены мышцы, которые помогают разогнуть бёдра и колени. Нажми на название, чтобы рассмотреть их отдельно.':'Подсветка выключена. Кнопка «Глубже» открывает мышцы лица, кисти и стопы.'};
   if(fallback)$('legend').textContent='Выбери название, чтобы прочитать о каждой мышце и её роли в приседании.';
   else showLegend();
   qa('[data-color]').forEach(b=>b.onclick=()=>{highlight=b.dataset.color;layer='muscles';reset();showLegend();go()});
@@ -302,20 +340,24 @@ function renderPage(next){
 }
 const checked=new Set();
 qa('[data-page]').forEach(b=>b.onclick=()=>renderPage(b.dataset.page));
+$('posterView').onclick=()=>{
+ $('results').innerHTML='<a href="views.webp" target="_blank" rel="noopener noreferrer"><img src="views.webp" alt="Мышцы спереди, сбоку и сзади" width="100%"></a><p class="note">Коснись иллюстрации для просмотра в полном разрешении.</p>';
+ showDialog('Анатомическая стойка')
+};
 $('about').onclick=()=>{
- $('results').innerHTML='<h3>Приседания</h3><p>Женская модель получена изменением пропорций мужской основы. Для наглядности часть тканей скрыта. В разделе «Мышцы» выбери «Без цвета», чтобы показать все слои, включая мышцы лица.</p><p>Штриховка условно показывает направление волокон. Подсветка иллюстрирует участие мышц в движении. Она не измеряет нагрузку или активность мышц конкретного человека.</p>'+
- '<p>'+esc(db.meta.note)+'</p><p>'+esc(db.meta.attribution)+'</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><p>Адаптация для телефона, цвет, контуры, направленная штриховка и русские подписи.</p>'+
- '<h3>Анатомия</h3><p>Подробная статическая модель основана на мужском скелете и мышцах Z-Anatomy. Часть мышц и костей представлена группами или фрагментами. Среди 1 163 элементов также есть сухожилия, связки, хрящи и зубы.</p><p>Gauthier Kervyn и Marcin Zielinski, Z-Anatomy. Модели упрощены ArianArsenal. В основе — BodyParts3D © The Database Center for Life Science. Выбраны слои, изменена упаковка, добавлены координаты штриховки и русские подписи. Адаптированные модели и каталог атласа — CC BY-SA 4.0.</p>'+
+ $('results').innerHTML='<h3>Женская модель</h3><p>Для обзора и приседаний используется одна модель CheRa. Внешний контур головы, кистей и стоп можно убрать кнопкой «Глубже». Коснись названия или самой мышцы, чтобы открыть пояснение.</p><p>Штриховка и переходы цвета к сухожилиям условны. Движение рассчитано по суставам. Цвет в упражнении показывает роль мышц, без измерения их активности. Модель не проходила медицинскую экспертизу.</p>'+
+ '<p>'+esc(db.meta.note)+'</p><p>'+esc(db.meta.attribution)+'</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><p>Адаптация для телефона, разметка, разделение частей, внешние детали, привязка к суставам, анимация, цвет, контуры, направленная штриховка и русские подписи.</p>'+
+ '<p>Справочные сопоставления используют human-muscle-rig © 2026 Robin Neubauer, CC BY 4.0. В основе — BodyParts3D © The Database Center for Life Science, CC BY 4.0.</p><a href="https://github.com/robin38n/human-muscle-rig">human-muscle-rig</a><h3>Анатомия</h3><p>Подробная статическая модель основана на мужском скелете и мышцах Z-Anatomy. Часть мышц и костей представлена группами или фрагментами. Среди 1 163 элементов также есть сухожилия, связки, хрящи и зубы.</p><p>Gauthier Kervyn и Marcin Zielinski, Z-Anatomy. Модели упрощены ArianArsenal. В основе — BodyParts3D © The Database Center for Life Science. Выбраны слои, изменена упаковка, добавлены координаты штриховки и русские подписи. Адаптированные модели и каталог атласа — CC BY-SA 4.0.</p>'+
  '<a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a><a href="https://github.com/ArianArsenal/anatomy-explorer/tree/8375d6ce7fec36e677c0eda66cae829ba55a4717/public/models">Anatomy Explorer</a><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/">BodyParts3D</a><a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a><h3>Материалы</h3>'+
  [...ex.sources,...db.meta.sources].map(x=>'<a href="'+esc(x.url)+'">'+esc(x.title)+'</a>').join('');
  qa('a',$('results')).forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});
  showDialog('О моделях и источниках')
 };
 function useFilm(){
- pause();++aToken;fallback=true;ready=true;map=false;deselect();busy('');wideView(false);
+ pause();++aToken;fallback=true;ready=true;map=false;study=false;configure();$('detail').hidden=$('caption').hidden=true;$('callouts').replaceChildren();deselect();busy('');wideView(false);
  canvas.hidden=true;$('poster').hidden=true;film.hidden=false;film.loop=true;film.src='squat.mp4';
  film.onloadedmetadata=()=>{film.currentTime=t};
- film.onerror=()=>{film.hidden=true;$('poster').hidden=false;busy('Видео не загрузилось. Проверь интернет.');$('play').disabled=true};
+ film.onerror=()=>{film.hidden=true;$('poster').src='pose.webp';$('poster').hidden=false;busy('Видео не загрузилось. Проверь интернет.');$('play').disabled=true};
  for(const id of ['layers','zoom','reset','switch'])$(id).hidden=true;
  $('guide').innerHTML='Видеорежим · 3D недоступно';$('explore').hidden=$('bodytools').hidden=true;$('learn').hidden=$('player').hidden=false;
  $('heading').innerHTML='<h1>Приседания</h1><p>С собственным весом</p>';document.body.classList.remove('map');renderPage(page)
@@ -328,7 +370,13 @@ async function boot(){
   renderPage('steps');
  }catch(e){busy('Не удалось загрузить данные');$('article').innerHTML='<button class="link" id="retry">Повторить</button>';$('retry').onclick=()=>location.reload();return}
  try{
-   pl=new Plate(canvas);await pl.load('body');ready=true;pl.t=t;layers();pl.draw();$('poster').hidden=true;busy('');
+   pl=new Plate(canvas);await pl.load('body');ready=true;pl.t=t;
+   const update=captions($('callouts'),pl,cell=>{if(byCell[cell])selectBody([byCell[cell]],cell)});
+   pl.onDraw=()=>{
+    update(ready&&!fallback&&study&&!map&&labeled&&!selected&&!section,layer);
+    for(const a of qa('[data-angle]'))a.setAttribute('aria-pressed',String(Math.abs(Math.cos((pl.yaw-Number(a.dataset.angle))*Math.PI/180)-1)<.01));
+   };
+   configure();camera();layers();pl.draw();$('poster').hidden=true;busy('');
    canvas.addEventListener('webglcontextlost',useFilm,{once:true});
  }catch(e){console.warn('3D',e);useFilm()}
 }

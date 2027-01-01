@@ -24,8 +24,8 @@ function attempt(retries,args) {
   return out;
 }
 const url = 'https://' + token.split(':')[0] + '.tgcloud.ai/';
-const edition = 'data-edition="squat-01"';
-const body = readFileSync('web/body.bin');
+const edition = 'data-edition="figure-02"';
+const body = readFileSync('web/figure.bin');
 const image = readFileSync('scripts/avatar.jpg');
 const avatar = JSON.stringify({
   photo: image.toString('base64'), length: image.length,
@@ -46,6 +46,7 @@ const oldModules = new Set([
   'lib/stars.js', 'lib/story.js', 'lib/player.js'
 ]);
 const oldAssets = new Set([
+  "body.bin",
   'game.js', 'game.css', 'pilot.json', 'bows.mp4', 'mira.jpg', 'mira.webp',
   'copper.webp', 'court.webp', 'details.webp', 'palace.webp', 'pearl.webp', 'waltz.webp',
   'Cormorant-LICENSE.txt', 'Lora-LICENSE.txt',
@@ -85,7 +86,7 @@ async function verifyPublicApp() {
   const request = path => fetch(url + path, { signal: AbortSignal.timeout(14000), cache: 'no-store' });
   const page = await request('');
   if (!page.ok || !(await page.text()).includes(edition)) throw new Error('Atlas page not current');
-  const model = await request('body.bin');
+  const model = await request('figure.bin');
   if (!model.ok || !Buffer.from(await model.arrayBuffer()).equals(body))
     throw new Error('Public model differs from build');
   const removed = await request('game.js');

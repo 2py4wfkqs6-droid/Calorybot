@@ -18,12 +18,13 @@ uniform vec2 scale;
 flat out float part;
 flat out vec4 paint;
 out vec3 N;
-out vec3 tex;
+out vec4 tex;
 mat3x4 joint(int i){
   return mat3x4(texelFetch(bones,ivec2(0,i),0),texelFetch(bones,ivec2(1,i),0),texelFetch(bones,ivec2(2,i),0));
 }
 void main() {
-  part=id; paint=texelFetch(table,ivec2(int(id),0),0);
+  part=animated?mod(id,1024.):id; paint=texelFetch(table,ivec2(int(part),0),0);
+  if(animated && paint.a>.3 && paint.a<.75)part=part-mod(part-1.,2.);
   if(paint.a<.2){gl_Position=vec4(3.,3.,3.,1.);return;}
   vec3 p=point*2.; vec3 n=normal;
   if(animated){
@@ -36,44 +37,55 @@ void main() {
   vec3 r=basis*(p-center);
   gl_Position=vec4(r.xy*scale,-r.z*.42,1.);
   N=basis*normalize(n);
-  tex=vec3(st*.0001,animated?cavity:.68);
+  tex=vec4(st*(animated?.0000625:.0001),animated?cavity:.68,animated?floor(id/1024.)/63.:0.);
 }`;
 const fragment=`#version 300 es
 precision highp float;
 in vec3 N;
-in vec3 tex;
+in vec4 tex;
 flat in vec4 paint;
 flat in float part;
 layout(location=0) out vec4 col;
 layout(location=1) out vec4 pick;
 uniform highp sampler2D paper;
-uniform float fidelity;
+uniform bool animated;
 void main(){
   vec3 n=normalize(N);
   if(!gl_FrontFacing)n=-n;
   float nz=abs(n.z);
-  float l=clamp(.52+.48*dot(n,normalize(vec3(-.43,.68,.57))),0.,1.);
-  float shade=l*.78+tex.z*.22;
-  float edge=(1.-smoothstep(.03,.35,nz));
+  float l=clamp(.51+.49*dot(n,normalize(vec3(-.44,.68,.59))),0.,1.);
+  float shade=l*.67+tex.z*.33;
+  float edge=1.-smoothstep(.0,.32,nz);
   bool flesh=paint.g>.42;
   float intensity=paint.r;
-  float tone=.985-(1.-l)*(flesh?.305:.265)-.10*(1.-tex.z);
-  vec3 grey=vec3(tone+.005,tone+.001,tone);
-  vec3 carmine=mix(vec3(.414,.113,.108),vec3(.864,.474,.416),smoothstep(.0,1.05,shade));
-  if(paint.b>.45) carmine=mix(vec3(.14,.28,.36),vec3(.49,.69,.78),shade);
-  vec3 color=mix(grey,carmine,intensity);
+  float tone=min(.99,1.-(1.-l)*.34-.175*(1.-tex.z));
+  vec3 grey=vec3(tone+.003,tone-.002,tone-.005);
   vec2 uv=tex.xy;
   float warp=sin(uv.y*26.+uv.x*33.)*.00054+sin(uv.y*69.+uv.x*17.)*.00018;
-  vec2 paperUV=vec2(uv.x+warp,uv.y)*vec2(1.7,.26);
+  vec2 paperUV=vec2(uv.x+warp,uv.y)*vec2(1.83,.265);
   vec3 pen=texture(paper,paperUV).rgb-.5;
-  float lines=pen.r*.36+pen.g*.19+pen.b*.15;
+  float lines=pen.r*.32+pen.g*.18+pen.b*.15;
   float small=texture(paper,paperUV*vec2(2.4,1.9)).r-.5;
-  float hatch=(lines+small*.17)*(.21+intensity*.89+.30*(1.-shade))*(flesh?1.:.56);
   float stipple=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))-.5;
-  color+=vec3(hatch+stipple*.013);
-  color=mix(color,vec3(.14,.12,.12),edge*.32);
-  if(!flesh&&paint.g>.1)color=mix(color,vec3(.97,.949,.896),.11);
-  if(paint.g<.02)color*=.27;
+  float tend=smoothstep(.19,.89,tex.w+(pen.g+.12)*.71+(pen.r+.12)*.32+small*.21);
+  vec3 carmine=mix(vec3(.335,.089,.074),vec3(.855,.473,.431),pow(shade,1.46));
+  carmine+=vec3(.052,.026,.008)*smoothstep(.9,1.,l);
+  if(paint.b>.45) carmine=mix(vec3(.165,.291,.43),vec3(.52,.69,.78),shade);
+  vec3 silk=vec3(tone,tone*.94,tone*.865);
+  vec3 color=mix(grey,mix(carmine,silk,tend),intensity);
+  float hatch=(lines+small*.32)*(.29+intensity*.89+.23*(1.-shade))*(flesh?1.:.28);
+  color+=vec3(hatch+stipple*.02);
+  color=mix(color,vec3(.16,.095,.073),edge*.32);
+  if(!flesh)color=mix(color,silk,.37);
+  if(animated){
+    int i=int(part)-1;
+    if(i==452 || (i>=500&&i<=503))color=vec3(tone,tone*.983,tone*.967)-edge*.11;
+    if(i==453)color=vec3(tone);
+    if(i==454||i==455||i==460)color=vec3(.08,.059,.054)+shade*.16;
+    if(i==456)color=vec3(1.);
+    if(i==457||i==458||i==459)color=mix(vec3(.131,.102,.107),vec3(.433,.373,.350),l*l)+hatch*.25;
+    if(i==459)color*=.62;
+  }
   col=vec4(color,1.);
   pick=vec4(mod(part,256.)/255.,floor(part/256.)/255.,nz,1.);
 }`;
@@ -107,7 +119,7 @@ void main(){
   float alpha=max(smoothstep(0.,2.8,borders)*.82, smoothstep(0.,3.4,fold)*.81);
   float edge=clamp(max(alpha,step(.5,borders)*.44),0.,1.);
   c=mix(c,aa*.125,.85);
-  c=mix(c,vec3(.14,.122,.115),edge*(a.a>.5?1.:.45));
+  c=mix(c,vec3(.142,.092,.081),edge*(a.a>.5?.925:.44));
   if(a.a>.1)c-=occl*.011;
   outColor=vec4(c,1.);
 }`;
@@ -153,6 +165,30 @@ function brush(){
  }
  return a;
 }
+// The two anatomical halves share geometry. Expand only once before uploading to the GPU.
+function expandFigure(bin){
+ const [pairs,pairedIndices,extra,extraIndices]=new Uint32Array(bin,0,4);
+ const nv=pairs*2+extra,ni=pairedIndices*2+extraIndices,offset=16+nv*24;
+ if(bin.byteLength!==16+(pairs+extra)*24+(pairedIndices+extraIndices)*2+115*118*48)throw Error('Incomplete anatomy file');
+ const dst=new ArrayBuffer(offset+ni*4+115*118*48);
+ new Uint32Array(dst,0,4).set([nv,ni,115,118]);
+ const v=new Uint8Array(dst,16,nv*24),g=new Int16Array(dst,16,nv*12);
+ v.set(new Uint8Array(bin,16,pairs*24));
+ v.copyWithin(pairs*24,0,pairs*24);
+ for(let i=pairs;i<2*pairs;i++){
+   g[i*12]=-g[i*12];v[i*24+6]=-v[i*24+6];g[i*12+7]++;
+   for(let j=16;j<20;j++)v[i*24+j]+=59;
+ }
+ const ts=new Uint32Array(dst,offset,ni);
+ let pos=16+pairs*24,k=0;
+ const left=new Int16Array(bin,pos,pairedIndices);pos+=2*pairedIndices;
+ for(let i=0;i<pairedIndices;i++){k+=left[i];ts[i]=k;ts[pairedIndices+i+((i%3)==1?1:(i%3)==2?-1:0)]=k+pairs}
+ v.set(new Uint8Array(bin,pos,extra*24),pairs*48);pos+=24*extra;
+ const detail=new Int16Array(bin,pos,extraIndices);k=pairs*2;
+ for(let i=0;i<extraIndices;i++){k+=detail[i];ts[pairedIndices*2+i]=k}
+ new Uint8Array(dst,offset+ni*4).set(new Uint8Array(bin,pos+2*extraIndices));
+ return dst
+}
 async function unpack(name){
  const r=await fetch(name);
  if(!r.ok)throw Error('Модель не загружена ('+r.status+')');
@@ -165,6 +201,8 @@ export class Plate{
  constructor(canvas){
   this.canvas=canvas; this.models={};this.x=0;this.y=0;this.zoom=1;this.yaw=-126;this.tilt=5;this.t=1.79;
   this.onDraw=()=>{};
+  this.study=true;this.rest=new Float32Array(118*12);
+  for(let i=0;i<118;i++)this.rest[i*12]=this.rest[i*12+5]=this.rest[i*12+10]=1;
   const gl=this.g=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false,powerPreference:'low-power'});
   if(!gl)throw Error('WebGL 2');
   const program=(v,f)=>{
@@ -198,7 +236,7 @@ export class Plate{
  }
  async load(name){
   if(this.models[name])return this.models[name];
-  const bin=await unpack(name+'.bin'),live=name==='body';
+  const live=name==='body',bin=live?expandFigure(await unpack('figure.bin')):await unpack(name+'.bin');
   const [nv,ni]=new Uint32Array(bin,0,2),stride=live?24:16,skip=live?16:8;
   const idx=skip+nv*stride;
   if(!nv||!ni||bin.byteLength!==idx+ni*4+(live?115*118*48:0))throw Error('Не удалось прочитать модель');
@@ -211,10 +249,10 @@ export class Plate{
   const data=new Uint8Array(bin,skip),points=new Int16Array(bin,skip);
   const sample=[], mask=new Uint8Array(2048), ranges={};
   if(live)for(let k=0;k<ni;k+=3){
-    const i=idxs[k],id=points[i*12+7];
+    const i=idxs[k],id=points[i*12+7]&1023;
     if(!ranges[id])ranges[id]=[k,0,i];
     ranges[id][1]+=3;
-    if(!mask[id]||k%93===0){sample.push(i);mask[id]=1}
+    if(!mask[id]||k%231===0){sample.push(i);mask[id]=1}
   }
   const model={vao,v,ib,ni,nv,name,live,ranges};
   if(live)Object.assign(model,{data,points,idxs,sample,anim:new Float32Array(bin,idx+ni*4)});
@@ -223,8 +261,27 @@ export class Plate{
  show(names){this.shown=names.map(n=>this.models[n]).filter(Boolean);this.invalidate()}
  style(fn){
   this.colors.fill(0);
-  for(let id=1;id<2048;id++){const p=fn(id);if(p)this.colors.set([p[0],p[1],p[2]||0,255],id*4)}
-  const g=this.g;g.bindTexture(g.TEXTURE_2D,this.palette);g.texSubImage2D(g.TEXTURE_2D,0,0,0,2048,1,g.RGBA,g.UNSIGNED_BYTE,this.colors);this.invalidate()
+  for(let id=1;id<2048;id++){const p=fn(id);if(p)this.colors.set([p[0],p[1],p[2]||0,p[3]||255],id*4)}
+  const g=this.g,body=this.models.body;
+  if(this.shown[0]===body){
+    // Avoid skinning and rasterizing the entire skeleton and face behind the exterior.
+    let key='';
+    for(const id of Object.keys(body.ranges))if(this.colors[4*id+3])key+=id+',';
+    if(key!==body.key){
+       body.key=key;
+       body.active=body.active||g.createBuffer();
+       const visible=new Uint32Array(body.ni);
+       let count=0;
+       for(const [id,[offset,n]] of Object.entries(body.ranges)){
+         if(!this.colors[4*id+3])continue;
+         visible.set(body.idxs.subarray(offset,offset+n),count);count+=n
+       }
+       body.count=count;g.bindVertexArray(body.vao);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,body.active);
+       g.bufferData(g.ELEMENT_ARRAY_BUFFER,visible.subarray(0,count),g.DYNAMIC_DRAW);
+       g.bindVertexArray(null)
+    }
+  }
+  g.bindTexture(g.TEXTURE_2D,this.palette);g.texSubImage2D(g.TEXTURE_2D,0,0,0,2048,1,g.RGBA,g.UNSIGNED_BYTE,this.colors);this.invalidate()
  }
  resize(){
   let g=this.g,c=this.canvas,box=c.getBoundingClientRect();if(!box.width||!box.height)return false;
@@ -267,6 +324,7 @@ export class Plate{
     let f=clamp(this.t*30,0,114),first=Math.min(113,Math.floor(f)),mix=f-first;
     const ar=this.models.body.anim,m=this.m,st=first*m.length;
     for(let i=0;i<m.length;i++)m[i]=ar[st+i]*(1-mix)+ar[st+m.length+i]*mix;
+    if(this.study)m.set(this.rest);
     g.bindTexture(g.TEXTURE_2D,this.bones);g.texSubImage2D(g.TEXTURE_2D,0,0,0,3,118,g.RGBA,g.FLOAT,m);
     
     let mnx=9,mxx=-9,mny=9,mxy=-9;
@@ -276,10 +334,10 @@ export class Plate{
     }
     const midX=(mnx+mxx)/2,midY=(mny+mxy)/2;
     ctr=[midX*c-midY*s*l,midY*d,-midX*s-midY*c*l];
-    height=Math.max((mxy-mny)*1.107,(mxx-mnx)*h/w*1.14,1.16)
+    height=Math.max((mxy-mny)*1.066,(mxx-mnx)*h/w*1.14,1.16)
   }
   if(this.focus){
-    const obj=live?this.bounds(this.focus.ids):this.focus;
+    const obj=this.focus.ids?this.bounds(this.focus.ids):this.focus;
     const [ex,ey,ez]=obj.extent;
     ctr=obj.center.slice();
     height=Math.max(.024,ey*1.48,Math.hypot(ex,ez)*h/w*1.35,Math.hypot(ex,ez)*.92);
@@ -297,10 +355,11 @@ export class Plate{
   g.uniformMatrix3fv(u.basis,false,basis);g.uniform3fv(u.center,ctr);g.uniform2f(u.scale,2*h/w/height,2/height);
   for(const m of this.shown){
     g.bindVertexArray(m.vao);g.uniform1i(u.animated,m.live?1:0);
+    if(m.live)g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,this.isolated?.length?m.ib:m.active);
     if(this.isolated?.length)for(const id of this.isolated){
       let range=m.live?m.ranges[id]:m.ranges?.[id];
       if(range)g.drawElements(g.TRIANGLES,range[1],g.UNSIGNED_INT,4*range[0])
-    }else g.drawElements(g.TRIANGLES,m.ni,g.UNSIGNED_INT,0)
+    }else g.drawElements(g.TRIANGLES,m.live?m.count:m.ni,g.UNSIGNED_INT,0)
   }
   g.bindVertexArray(null);g.disable(g.DEPTH_TEST);g.bindFramebuffer(g.FRAMEBUFFER,this.after);({p,u}=this.lines);g.useProgram(p);
   ['colour','identity','depth'].forEach((n,i)=>tex(n,i,this.targets[i]));
