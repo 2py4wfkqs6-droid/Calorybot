@@ -1,0 +1,7 @@
+{
+  "name": "after-the-ball",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@tgcloud/cli": "0.3.0" },
+  "scripts": { "deploy": "node scripts/deploy.mjs" }
+}

@@ -1,0 +1,28 @@
+name: Telegram Serverless
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: calory-novel
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == '2py4wfkqs6-droid/Calorybot' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-fund --no-audit --ignore-scripts
+      - name: Confirm Telegram bot and publish
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+          NO_COLOR: '1'
+        run: node scripts/deploy.mjs

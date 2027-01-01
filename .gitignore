@@ -1,0 +1,5 @@
+.tgcloud/
+node_modules/
+.env*
+tgcloud/lib/config.js
+tgcloud/lib/story.js
