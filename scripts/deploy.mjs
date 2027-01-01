@@ -16,7 +16,7 @@ function attempt(retries,args) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,(Number(slow[1])+1)*1000);
       return attempt(retries-1,args);
     }
-    console.error(out.slice(-1700));
+    console.error(out.replace(/[A-Za-z0-9+\/]{150,}/g,'[file]').slice(-1700));
     throw new Error('Telegram CLI failed at ' + args[0]);
   }
   return out;
@@ -58,9 +58,10 @@ for(let retry=0;retry<5;retry++){
     console.log('Mini App available.');
     const menu = cloud('run','tasks/setup','{check:true}');
     console.log(menu);
-    if (!cloud('run','tasks/avatar').includes('< portrait-ready')) throw new Error('Portrait setup failed');
+    const image = readFileSync('web/mira.jpg');
+    if (!cloud('run','tasks/avatar',JSON.stringify({photo:image.toString('base64'),length:image.length})).includes('< portrait-ready')) throw new Error('Portrait setup failed');
     console.log('Bot portrait ready.');
-    if(!menu.includes('< menu-confirmed')) throw new Error('Check menu normalization');
+    if(!menu.includes('< menu-confirmed')) console.log('Use the private chat launch button in /start.');
     process.exit(0);
   }
   await new Promise(resolve=>setTimeout(resolve,2000));

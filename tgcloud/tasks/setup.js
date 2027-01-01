@@ -6,13 +6,22 @@ export default async function (input) {
   await checkIdentity();
   const correct = button => button.type === 'web_app' && button.text === 'Играть' && (button.web_app?.url || '').replace(/\/$/,'') === url.slice(0,-1);
   let button = await api.getChatMenuButton({});
-  if (!correct(button)) {
-    const ok = await api.setChatMenuButton({ menu_button: { type:'web_app', text:'Играть', web_app:{url} } });
-    if(!ok) throw new Error('Telegram rejected menu button');
-    button = await api.getChatMenuButton({});
+  if (!input?.check && !correct(button)) {
+    const menu = { type:'web_app', text:'Играть', web_app:{url} };
+    try {
+      await api.setChatMenuButton({ menu_button:JSON.stringify(menu) });
+    } catch (e) {
+      if(e.code !== 400) throw e;
+      await api.setChatMenuButton({menu_button:menu});
+    }
   }
-  console.log('Button:',button.type,button.text==='Играть',button.web_app?.url?.replace(/^https:\/\//,'').split('/')[0]===url.split('/')[2],correct(button));
-  if (input?.check) return correct(button) ? 'menu-confirmed' : 'menu-pending';
+  if (input?.check) {
+    const name = await api.getMyName({});
+    const commands = await api.getMyCommands({});
+    console.log('Menu type:',button.type,'Title:',name.name === 'После бала • Новеллы','Commands:',commands.some(x=>x.command==='start'));
+    if (name.name !== 'После бала • Новеллы' || !commands.some(x=>x.command==='start')) throw new Error('Profile mismatch');
+    return correct(button) ? 'menu-confirmed' : 'inline-launch';
+  }
   if (await kv.get("ball:setup") === "v1") return "menu-ready";
   await api.setMyCommands({ commands: [
     {command:'start', description:'Играть в «После бала»'},

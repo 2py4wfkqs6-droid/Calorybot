@@ -33,4 +33,13 @@ export default async function (message) {
   }
   await api.sendMessage({ chat_id: id, text,
     reply_markup: { inline_keyboard: [[{ text: 'Играть', web_app: { url } }]] } });
+  if (command === '/start') {
+    // Keep a direct launch button even for chats with a custom menu.
+    try {
+      const current = await api.getChatMenuButton({ chat_id: id });
+      if (current.web_app?.url !== url) {
+        await api.setChatMenuButton({chat_id:id, menu_button:{type:'web_app', text:'Играть', web_app:{url}}});
+      }
+    } catch { /* The inline launch button was already delivered. */ }
+  }
 }
